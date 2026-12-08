@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pure RAG</title>
   <link rel="icon" type="image/png" href="/static/icons/PureRAG_1024.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261125" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261208" />
 </head>
 <body>
   <div class="app-shell">
@@ -152,6 +152,10 @@
         </div>
 
         <div class="topbar-right">
+          <button class="compute-pill local" id="openCloudModalBtn" title="Configure External / Online GPU compute and optional cloud sync">
+            <span id="computePillIcon">💻</span>
+            <span id="computePillText">Local Compute</span>
+          </button>
           <label class="voice-auto-toggle" title="Automatically read answers aloud">
             <input type="checkbox" id="autoSpeakToggle" />
             <span>🔊 Auto-Read</span>
@@ -458,6 +462,63 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=20261125"></script>
+  <!-- Modal 5: External / Online GPU & Cloud Sync -->
+  <div class="modal-backdrop hidden" id="cloudModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">HYBRID ONLINE GPU &amp; LOCAL FALLBACK</span>
+          <h3>External / Online GPU Compute</h3>
+        </div>
+        <button class="icon-btn" id="closeCloudModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="recommendation-banner" id="cloudStatusBanner">
+          <div class="rec-header">
+            <span class="rec-badge" id="cloudActiveBadge">Checking...</span>
+            <strong id="cloudActiveTitle">Probing External GPU...</strong>
+          </div>
+          <p id="cloudActiveDetail" style="font-size:0.78rem;color:var(--text-secondary);margin-top:4px;"></p>
+        </div>
+
+        <div class="advanced-form-grid">
+          <label>
+            <span>Compute Routing Mode</span>
+            <select id="cloudComputeMode">
+              <option value="auto">Auto (Online GPU when reachable, Local device when offline)</option>
+              <option value="local_only">Local Device Compute Only</option>
+              <option value="colab_only">Prefer External / Online GPU</option>
+            </select>
+          </label>
+          <label>
+            <span>Optional Cloud Sync Folder Name</span>
+            <input type="text" id="cloudDriveFolder" value="pure rag" />
+          </label>
+          <label>
+            <span>External GPU Endpoint URL (Ollama / Tunnel)</span>
+            <input type="text" id="cloudManualUrl" placeholder="https://... (or auto-detected from synced handshake)" />
+          </label>
+          <label>
+            <span>Optional Bearer Auth Token</span>
+            <input type="text" id="cloudManualToken" placeholder="Optional secret token" />
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="cloudDriveSyncEnabled" />
+            <span>Auto-sync local PDFs to mounted cloud drive folder</span>
+          </label>
+        </div>
+
+        <div class="permission-box" id="cloudDriveInfoBox" style="font-size:0.78rem;line-height:1.5;">
+          Checking external GPU &amp; cloud folder status...
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn" id="syncDriveNowBtn">☁️ Sync PDFs Now</button>
+        <button class="primary-btn" id="saveCloudConfigBtn">Save &amp; Test Connection</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20261208"></script>
 </body>
 </html>

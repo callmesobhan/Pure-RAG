@@ -94,6 +94,15 @@ class ClientLifecycleRequest(BaseModel):
     immediate: bool = Field(default=False)
 
 
+class CloudConfigRequest(BaseModel):
+    compute_mode: Optional[str] = Field(default=None, description="auto | colab_only | local_only")
+    colab_endpoint_url: Optional[str] = Field(default=None)
+    colab_auth_token: Optional[str] = Field(default=None)
+    colab_model: Optional[str] = Field(default=None)
+    gdrive_sync_enabled: Optional[bool] = Field(default=None)
+    gdrive_folder_name: Optional[str] = Field(default=None)
+
+
 def create_app(config: Optional[PureRAGConfig] = None) -> FastAPI:
     cfg = config or PureRAGConfig.load()
     engine = PureRAGEngine(cfg)
@@ -187,7 +196,46 @@ def create_app(config: Optional[PureRAGConfig] = None) -> FastAPI:
         }
         data = get_live_telemetry()
         data["active_tabs"] = len(app.state.active_clients)
+        cloud_info = app.state.engine.colab_router.status_dict(force_probe=False)
+        data["active_compute"] = cloud_info["active_compute"]
+        data["active_compute_label"] = cloud_info["active_compute_label"]
+        data["colab_online"] = cloud_info["colab_online"]
         return data
+
+    @app.get("/api/cloud/status")
+    async def get_cloud_status(probe: bool = True):
+        return {
+            "cloud": app.state.engine.colab_router.status_dict(force_probe=probe),
+            "config": app.state.config.to_public_dict(),
+        }
+
+    @app.post("/api/cloud/sync")
+    async def sync_cloud_drive():
+        result = app.state.engine.drive_sync.sync_pdfs_to_drive(app.state.config.pdfs_dir)
+        return {
+            "sync_result": result,
+            "cloud": app.state.engine.colab_router.status_dict(force_probe=True),
+        }
+
+    @app.post("/api/cloud/config")
+    async def update_cloud_config(req: CloudConfigRequest):
+        c: PureRAGConfig = app.state.config
+        updates = req.model_dump(exclude_none=True)
+        for k, v in updates.items():
+            if k == "colab_auth_token" and str(v).endswith("***"):
+                continue
+            if hasattr(c, k):
+                setattr(c, k, v)
+        c.save()
+        app.state.engine.reload_components_from_config()
+        sync_result = None
+        if c.gdrive_sync_enabled:
+            sync_result = app.state.engine.drive_sync.sync_pdfs_to_drive(c.pdfs_dir)
+        return {
+            "status": "updated",
+            "cloud": app.state.engine.colab_router.status_dict(force_probe=True),
+            "sync_result": sync_result,
+        }
 
     @app.post("/api/client/closed")
     async def client_tab_closed(req: Optional[ClientLifecycleRequest] = None):
@@ -350,6 +398,7 @@ def create_app(config: Optional[PureRAGConfig] = None) -> FastAPI:
         if not target.exists():
             raise HTTPException(status_code=404, detail=f"File '{safe_name}' not found in pdfs/ folder.")
         target.unlink()
+        app.state.engine.drive_sync.remove_from_drive(safe_name)
         ingest_summary = app.state.engine.scan_and_ingest(force_reindex=False)
         return {
             "deleted": safe_name,

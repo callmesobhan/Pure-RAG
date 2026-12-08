@@ -15,6 +15,7 @@ from typing import Dict, Generator, List, Optional
 
 import numpy as np
 
+from purerag.cloud import ColabComputeRouter, GoogleDriveSyncManager
 from purerag.config import PureRAGConfig
 from purerag.history import HistoryManager
 from purerag.rag.audit import (
@@ -46,6 +47,18 @@ class PureRAGEngine:
         self.config.ensure_dirs()
         self._lock = threading.RLock()
         self.history = HistoryManager(self.config.data_dir)
+        self.drive_sync = GoogleDriveSyncManager(
+            folder_name=self.config.gdrive_folder_name,
+            gdrive_root_override=self.config.gdrive_root_override,
+            enabled=self.config.gdrive_sync_enabled,
+        )
+        self.colab_router = ColabComputeRouter(
+            drive_sync=self.drive_sync,
+            compute_mode=self.config.compute_mode,
+            manual_url=self.config.colab_endpoint_url,
+            manual_token=self.config.colab_auth_token,
+            manual_model=self.config.colab_model,
+        )
 
         self.documents_meta: Dict[str, IndexedDocumentMeta] = {}
         self.chunks: List[DocumentChunk] = []
@@ -95,6 +108,7 @@ class PureRAGEngine:
             llm_model=self.config.llm_model,
             openai_api_base=self.config.openai_api_base,
             openai_api_key=self.config.openai_api_key,
+            colab_router=self.colab_router,
         )
 
         self._load_persisted_index()
@@ -131,12 +145,25 @@ class PureRAGEngine:
                 dense_weight=self.config.dense_weight,
                 bm25_weight=self.config.bm25_weight,
             )
+            self.drive_sync = GoogleDriveSyncManager(
+                folder_name=self.config.gdrive_folder_name,
+                gdrive_root_override=self.config.gdrive_root_override,
+                enabled=self.config.gdrive_sync_enabled,
+            )
+            self.colab_router = ColabComputeRouter(
+                drive_sync=self.drive_sync,
+                compute_mode=self.config.compute_mode,
+                manual_url=self.config.colab_endpoint_url,
+                manual_token=self.config.colab_auth_token,
+                manual_model=self.config.colab_model,
+            )
             self.generator = GroundedGenerator(
                 provider=self.config.llm_provider,
                 ollama_base_url=self.config.ollama_base_url,
                 llm_model=self.config.llm_model,
                 openai_api_base=self.config.openai_api_base,
                 openai_api_key=self.config.openai_api_key,
+                colab_router=self.colab_router,
             )
             if self.chunks:
                 self.retriever.build_index(self.chunks)
@@ -269,6 +296,11 @@ class PureRAGEngine:
                 self.retriever.build_index(self.chunks)
                 self._persist_index()
 
+            # Automatically mirror PDFs into Google Drive (`My Drive/pure rag/pdfs/`) when Drive is mounted
+            drive_sync_result = None
+            if self.config.gdrive_sync_enabled:
+                drive_sync_result = self.drive_sync.sync_pdfs_to_drive(self.config.pdfs_dir)
+
             return {
                 "added": added,
                 "updated": updated,
@@ -279,6 +311,7 @@ class PureRAGEngine:
                 "total_chunks": len(self.chunks),
                 "active_embedder": self.embedder.active_backend,
                 "active_reranker": self.reranker.active_reranker,
+                "google_drive_sync": drive_sync_result,
             }
 
     def blind_spot_certificate(self) -> CorpusBlindSpotCertificate:

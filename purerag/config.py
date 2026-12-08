@@ -72,6 +72,15 @@ class PureRAGConfig:
     default_temperature: float = 0.2
     custom_system_prompt: str = ""
 
+    # Hybrid External / Online GPU Compute & Optional Cloud Folder Sync settings
+    compute_mode: str = "auto"  # "auto" (External GPU when online, Local device when offline) | "colab_only" | "local_only"
+    colab_endpoint_url: str = ""
+    colab_auth_token: str = ""
+    colab_model: str = ""
+    gdrive_sync_enabled: bool = False
+    gdrive_folder_name: str = "pure rag"
+    gdrive_root_override: str = ""
+
     # Server settings
     host: str = "127.0.0.1"
     port: int = 8000
@@ -116,7 +125,8 @@ class PureRAGConfig:
 
     def to_public_dict(self) -> Dict:
         data = asdict(self)
-        if data.get("openai_api_key"):
-            key = data["openai_api_key"]
-            data["openai_api_key"] = f"{key[:4]}...{key[-4:]}" if len(key) > 8 else "***"
+        for secret_field in ("openai_api_key", "colab_auth_token"):
+            if data.get(secret_field):
+                key = data[secret_field]
+                data[secret_field] = f"{key[:4]}...{key[-4:]}" if len(key) > 8 else "***"
         return data

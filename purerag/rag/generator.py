@@ -276,12 +276,14 @@ class GroundedGenerator:
         llm_model: str = "qwen3:4b",
         openai_api_base: str = "https://api.openai.com/v1",
         openai_api_key: str = "",
+        colab_router=None,
     ) -> None:
         self.provider = provider
         self.ollama_base_url = ollama_base_url.rstrip("/")
         self.llm_model = llm_model
         self.openai_api_base = openai_api_base.rstrip("/")
         self.openai_api_key = openai_api_key
+        self.colab_router = colab_router
 
     def _ensure_ollama_daemon_running(self) -> bool:
         """
@@ -350,6 +352,38 @@ class GroundedGenerator:
         """Returns (response_text, generator_used_label)."""
         messages = build_grounded_messages(query, candidates, options, chat_history)
 
+        # 0. Online Hybrid Cloud Route: Google Colab T4 GPU (falls back instantly to local Mac if offline)
+        if self.colab_router is not None:
+            ep = self.colab_router.check_colab_online()
+            if ep is not None:
+                try:
+                    headers = {"Content-Type": "application/json"}
+                    if ep.token:
+                        headers["Authorization"] = f"Bearer {ep.token}"
+                    num_predict = 1200 if options.length == "shorter" else (2048 if options.length == "balanced" else 3500)
+                    r = requests.post(
+                        f"{ep.url}/api/chat",
+                        headers=headers,
+                        json={
+                            "model": ep.model,
+                            "messages": messages,
+                            "stream": False,
+                            "think": False,
+                            "options": {
+                                "temperature": options.temperature,
+                                "num_predict": num_predict,
+                            },
+                        },
+                        timeout=60.0,
+                    )
+                    if r.status_code == 200:
+                        msg_obj = r.json().get("message", {}) or {}
+                        content = (msg_obj.get("content") or "").strip()
+                        if content:
+                            return content, f"colab_t4:{ep.model}"
+                except Exception:
+                    self.colab_router.invalidate_cache()
+
         if self.provider == "ollama":
             active_model = self._resolve_active_ollama_model()
             if active_model:
@@ -416,6 +450,51 @@ class GroundedGenerator:
         `{"type": "token", "content": "...", "model": "..."}`
         """
         messages = build_grounded_messages(query, candidates, options, chat_history)
+
+        # 0. Online Hybrid Cloud Route: Stream from Google Colab T4 GPU when online & reachable
+        if self.colab_router is not None:
+            ep = self.colab_router.check_colab_online()
+            if ep is not None:
+                try:
+                    headers = {"Content-Type": "application/json"}
+                    if ep.token:
+                        headers["Authorization"] = f"Bearer {ep.token}"
+                    num_predict = 1200 if options.length == "shorter" else (2048 if options.length == "balanced" else 3500)
+                    emitted_any = False
+                    with requests.post(
+                        f"{ep.url}/api/chat",
+                        headers=headers,
+                        json={
+                            "model": ep.model,
+                            "messages": messages,
+                            "stream": True,
+                            "think": False,
+                            "options": {
+                                "temperature": options.temperature,
+                                "num_predict": num_predict,
+                            },
+                        },
+                        stream=True,
+                        timeout=90.0,
+                    ) as resp:
+                        if resp.status_code == 200:
+                            for raw_line in resp.iter_lines():
+                                if not raw_line:
+                                    continue
+                                data = json.loads(raw_line.decode("utf-8"))
+                                msg_obj = data.get("message", {}) or {}
+                                token = msg_obj.get("content", "")
+                                if token:
+                                    emitted_any = True
+                                    yield {
+                                        "type": "token",
+                                        "content": token,
+                                        "model": f"colab_t4:{ep.model}",
+                                    }
+                            if emitted_any:
+                                return
+                except Exception:
+                    self.colab_router.invalidate_cache()
 
         if self.provider == "ollama":
             active_model = self._resolve_active_ollama_model()

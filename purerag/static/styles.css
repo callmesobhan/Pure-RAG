@@ -528,6 +528,31 @@ code, pre {
   background: rgba(244, 63, 94, 0.12);
 }
 
+.compute-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  transition: all 0.15s;
+}
+
+.compute-pill.colab {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--accent-emerald);
+}
+
+.compute-pill:hover {
+  border-color: var(--accent-primary);
+}
+
 /* ==================== MESSAGES STREAM ==================== */
 .messages-container {
   flex: 1;

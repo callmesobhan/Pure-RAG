@@ -508,6 +508,85 @@ Categories=Utility;Development;Science;
         return 0
 
 
+def cmd_cloud(args: argparse.Namespace) -> int:
+    from purerag.cloud import ColabComputeRouter, GoogleDriveSyncManager
+
+    cfg = PureRAGConfig.load()
+    drive_sync = GoogleDriveSyncManager(
+        folder_name=cfg.gdrive_folder_name,
+        gdrive_root_override=cfg.gdrive_root_override,
+        enabled=cfg.gdrive_sync_enabled,
+    )
+    router = ColabComputeRouter(
+        drive_sync=drive_sync,
+        compute_mode=cfg.compute_mode,
+        manual_url=cfg.colab_endpoint_url,
+        manual_token=cfg.colab_auth_token,
+        manual_model=cfg.colab_model,
+    )
+
+    if args.action == "sync":
+        res = drive_sync.sync_pdfs_to_drive(cfg.pdfs_dir)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            console.print(
+                Panel(
+                    f"[bold]Google Drive Folder:[/bold] {res.get('drive_dir', 'Not mounted')}\n"
+                    f"[bold]Uploaded:[/bold] {len(res.get('uploaded', []))} | [bold]Already Synced:[/bold] {len(res.get('skipped', []))}\n"
+                    f"[bold]Colab Notebook:[/bold] {res.get('notebook_path', 'N/A')}",
+                    title="☁️ Google Drive Sync Complete",
+                    border_style="green" if res.get("synced") else "yellow",
+                )
+            )
+        return 0
+
+    if args.action == "connect":
+        if not args.value:
+            console.print("[red]Please provide a Colab tunnel URL: purerag cloud connect https://... --token ...[/red]")
+            return 1
+        cfg.colab_endpoint_url = args.value.strip().rstrip("/")
+        if args.token:
+            cfg.colab_auth_token = args.token.strip()
+        cfg.compute_mode = "auto"
+        cfg.save()
+        router.manual_url = cfg.colab_endpoint_url
+        router.manual_token = cfg.colab_auth_token
+        status = router.status_dict(force_probe=True)
+        if args.json:
+            print(json.dumps(status, indent=2))
+        else:
+            console.print(f"[bold green]✓ Saved Colab endpoint. Active compute: {status['active_compute_label']}[/bold green]")
+        return 0
+
+    if args.action == "mode":
+        if args.value not in ("auto", "local_only", "colab_only"):
+            console.print("[red]Mode must be one of: auto | local_only | colab_only[/red]")
+            return 1
+        cfg.compute_mode = args.value
+        cfg.save()
+        console.print(f"[bold green]✓ Compute mode set to '{cfg.compute_mode}'[/bold green]")
+        return 0
+
+    status = router.status_dict(force_probe=True)
+    if args.json:
+        print(json.dumps(status, indent=2))
+    else:
+        gd = status["google_drive"]
+        console.print(
+            Panel(
+                f"[bold]Compute Mode:[/bold] {status['compute_mode']}\n"
+                f"[bold]Active Compute:[/bold] [bold green]{status['active_compute_label']}[/bold green]\n"
+                f"[bold]Colab T4 Online:[/bold] {'✅ Yes (' + str(status['colab_latency_ms']) + 'ms)' if status['colab_online'] else 'ℹ️ Offline/Idle — using MacBook local compute'}\n"
+                f"[bold]Google Drive Folder:[/bold] {gd.get('drive_pdfs_dir') or 'Not mounted'} ({gd.get('synced_count', 0)} synced files)\n"
+                f"[bold]Colab Notebook in Drive:[/bold] {'✅ Ready' if gd.get('notebook_present') else 'Run purerag cloud sync'}",
+                title="⚡ Pure RAG Hybrid Cloud & Google Drive Status",
+                border_style="cyan",
+            )
+        )
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
     from purerag.server import create_app
@@ -617,6 +696,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_app = sub.add_parser("install-app", help="Build and install a native desktop app / shortcut with the Pure RAG logo (macOS, Windows, Linux)")
     p_app.add_argument("--desktop-only", action="store_true", help="Install only to Desktop")
 
+    # cloud (Colab T4 GPU + Google Drive Sync)
+    p_cloud = sub.add_parser("cloud", help="Manage Google Colab T4 GPU compute routing and Google Drive PDF sync")
+    p_cloud.add_argument("action", choices=["status", "sync", "connect", "mode"], help="Action: status | sync | connect | mode")
+    p_cloud.add_argument("value", nargs="?", default=None, help="Endpoint URL (for connect) or mode: auto|local_only|colab_only (for mode)")
+    p_cloud.add_argument("--token", default="", help="Bearer auth token for manual Colab tunnel connection")
+    p_cloud.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+
     return parser
 
 
@@ -645,6 +731,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return cmd_history(args)
     if args.command == "install-app":
         return cmd_install_app(args)
+    if args.command == "cloud":
+        return cmd_cloud(args)
 
     parser.print_help()
     return 0

@@ -1102,9 +1102,119 @@ async function refreshTelemetry() {
           ? `${t.swap_used_gb}/${t.swap_total_gb}G`
           : `${t.swap_used_gb}G`;
     }
+
+    // Active Compute Pill (Online GPU vs Local Fallback)
+    const pill = document.getElementById("openCloudModalBtn");
+    const pillIcon = document.getElementById("computePillIcon");
+    const pillText = document.getElementById("computePillText");
+    if (pill && pillIcon && pillText && t.active_compute) {
+      if (t.colab_online) {
+        pill.classList.add("colab");
+        pill.classList.remove("local");
+        pillIcon.textContent = "⚡";
+        pillText.textContent = "Online GPU";
+      } else {
+        pill.classList.remove("colab");
+        pill.classList.add("local");
+        pillIcon.textContent = "💻";
+        pillText.textContent = "Local Compute";
+      }
+    }
   } catch (e) {
     // Silent ignore if server is restarting
   }
+}
+
+// ==================== EXTERNAL / ONLINE GPU COMPUTE MODAL ====================
+const cloudModal = document.getElementById("cloudModal");
+const openCloudModalBtn = document.getElementById("openCloudModalBtn");
+const closeCloudModalBtn = document.getElementById("closeCloudModalBtn");
+const syncDriveNowBtn = document.getElementById("syncDriveNowBtn");
+const saveCloudConfigBtn = document.getElementById("saveCloudConfigBtn");
+
+async function loadAndOpenCloudModal() {
+  if (!cloudModal) return;
+  cloudModal.classList.remove("hidden");
+  try {
+    const res = await fetch("/api/cloud/status?probe=true");
+    const data = await res.json();
+    renderCloudModal(data.cloud, data.config);
+  } catch (e) {
+    console.error("Failed to load cloud status:", e);
+  }
+}
+
+function renderCloudModal(cloud, cfg = {}) {
+  const badge = document.getElementById("cloudActiveBadge");
+  const title = document.getElementById("cloudActiveTitle");
+  const detail = document.getElementById("cloudActiveDetail");
+  const driveBox = document.getElementById("cloudDriveInfoBox");
+
+  if (cloud.colab_online) {
+    badge.textContent = `⚡ ONLINE (${cloud.colab_latency_ms ?? 0}ms)`;
+    title.textContent = `Active Compute: ${cloud.active_compute_label}`;
+    detail.textContent = `Connected via ${cloud.colab_source || "endpoint"} (${cloud.colab_url}). Queries automatically accelerate on the external GPU and fall back to local compute when offline.`;
+  } else {
+    badge.textContent = "💻 LOCAL MODE";
+    title.textContent = "Active Compute: Local Device (Auto-Fallback Ready)";
+    detail.textContent = cloud.colab_error || "Provide an external OpenAI-compatible GPU endpoint URL (or connect a synced cloud endpoint) to accelerate answers whenever you are online.";
+  }
+
+  const gd = cloud.google_drive || {};
+  if (gd.connected) {
+    driveBox.innerHTML = `
+      <strong>☁️ Cloud Sync Folder Connected:</strong> <code>${escapeHtml(gd.drive_pdfs_dir || "")}</code><br/>
+      <strong>Synced Documents (${gd.synced_count || 0}):</strong> ${escapeHtml((gd.synced_files || []).join(", ") || "None yet")}
+    `;
+  } else {
+    driveBox.innerHTML = `<strong>ℹ️ Optional Cloud Folder Sync not active.</strong> Paste any external OpenAI-compatible GPU endpoint URL above, or enable cloud folder sync if desired.`;
+  }
+
+  document.getElementById("cloudComputeMode").value = cfg.compute_mode || cloud.compute_mode || "auto";
+  document.getElementById("cloudDriveFolder").value = cfg.gdrive_folder_name || gd.folder_name || "pure rag";
+  document.getElementById("cloudManualUrl").value = cfg.colab_endpoint_url || "";
+  document.getElementById("cloudManualToken").value = cfg.colab_auth_token || "";
+  document.getElementById("cloudDriveSyncEnabled").checked = cfg.gdrive_sync_enabled ?? false;
+}
+
+if (openCloudModalBtn) openCloudModalBtn.addEventListener("click", loadAndOpenCloudModal);
+if (closeCloudModalBtn) closeCloudModalBtn.addEventListener("click", () => cloudModal.classList.add("hidden"));
+
+if (syncDriveNowBtn) {
+  syncDriveNowBtn.addEventListener("click", async () => {
+    syncDriveNowBtn.textContent = "Syncing Documents...";
+    try {
+      const res = await fetch("/api/cloud/sync", { method: "POST" });
+      const data = await res.json();
+      if (data.cloud) renderCloudModal(data.cloud);
+    } finally {
+      syncDriveNowBtn.textContent = "☁️ Sync PDFs Now";
+    }
+  });
+}
+
+if (saveCloudConfigBtn) {
+  saveCloudConfigBtn.addEventListener("click", async () => {
+    saveCloudConfigBtn.textContent = "Saving & Probing...";
+    try {
+      const res = await fetch("/api/cloud/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          compute_mode: document.getElementById("cloudComputeMode").value,
+          gdrive_folder_name: document.getElementById("cloudDriveFolder").value.trim() || "pure rag",
+          colab_endpoint_url: document.getElementById("cloudManualUrl").value.trim(),
+          colab_auth_token: document.getElementById("cloudManualToken").value.trim(),
+          gdrive_sync_enabled: document.getElementById("cloudDriveSyncEnabled").checked,
+        }),
+      });
+      const data = await res.json();
+      if (data.cloud) renderCloudModal(data.cloud);
+      await refreshTelemetry();
+    } finally {
+      saveCloudConfigBtn.textContent = "Save & Re-Probe Colab GPU";
+    }
+  });
 }
 
 // Notify server when browser tab is closed so it auto-shuts down after 5s grace period
