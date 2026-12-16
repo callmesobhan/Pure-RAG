@@ -1,0 +1,228 @@
+{
+  "medgemma_model": "medgemma2:26b",
+  "embed_model": "skipped",
+  "elapsed_sec": 97.38,
+  "track1_embeddinggemma_retrieval": {},
+  "track2_medgemma2_query_expansion": {
+    "baseline_hashed_hybrid": {
+      "recall_at_1": "3/6",
+      "recall_at_1_pct": 50.0,
+      "recall_at_3": "5/6",
+      "recall_at_3_pct": 83.3,
+      "mrr_at_5": 0.6806,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_sbrt_oar",
+            "a_egfr_contrast",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "SBRT OAR constraints central lung"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_vmat_mu",
+            "a_prrt_nephro",
+            "a_egfr_contrast"
+          ],
+          "rank": 2,
+          "used_query": "PRRT nephrotoxicity mechanism"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_sbrt_oar"
+          ],
+          "rank": 4,
+          "used_query": "BED alpha/beta LQ formula meaning"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_sbrt_oar",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 3,
+          "used_query": "HFpEF SGLT2i first-line benefit"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency"
+        }
+      ]
+    },
+    "medgemma2_expanded_hashed_hybrid": {
+      "recall_at_1": "5/6",
+      "recall_at_1_pct": 83.3,
+      "recall_at_3": "6/6",
+      "recall_at_3_pct": 100.0,
+      "mrr_at_5": 0.9167,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_vmat_mu",
+            "a_sbrt_oar",
+            "a_prrt_nephro"
+          ],
+          "rank": 2,
+          "used_query": "SBRT OAR constraints central lung stereotactic body radiation therapy organs at risk central lung constraints stereotactic ablative radiotherapy radiation therapy dose constraints pulmonary toxicity limits"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_prrt_nephro",
+            "a_egfr_contrast",
+            "a_vmat_mu"
+          ],
+          "rank": 1,
+          "used_query": "PRRT nephrotoxicity mechanism peptide receptor radionuclide therapy nephrotoxicity mechanism radiolabeled somatostatin analog renal toxicity alpha and beta particle radiation induced nephropathy glomerular filtration rate reduction in peptide receptor radionuclide therapy renal tubular dysfunction from radiopharmaceutical accumulation radiation nephropathy in peptide receptor radionuclide therapy"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_bed_ab",
+            "a_vmat_mu",
+            "a_sbrt_oar"
+          ],
+          "rank": 1,
+          "used_query": "BED alpha/beta LQ formula meaning biologically effective dose alpha beta ratio linear quadratic model linear quadratic model dose fractionation alpha beta ratio radiobiology biologically effective dose formula linear quadratic model dose response"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_vmat_mu"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis estimated glomerular filtration rate threshold intravenous contrast media prophylaxis contrast-induced nephropathy prevention acute kidney injury risk assessment renal function monitoring for iodinated contrast contrast media nephrotoxicity mitigation"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_hfpef_sglt2",
+            "a_prrt_nephro",
+            "a_egfr_contrast"
+          ],
+          "rank": 1,
+          "used_query": "HFpEF SGLT2i first-line benefit heart failure with preserved ejection fraction sodium-glucose cotransporter 2 inhibitors first-line therapy efficacy cardiovascular outcomes diuretic effect renal protection"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_bed_ab",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency volumetric modulated arc therapy versus intensity modulated radiation therapy monitor unit delivery efficiency treatment planning system optimization dose delivery accuracy radiation oncology dosimetry machine performance metrics"
+        }
+      ]
+    },
+    "baseline_embeddinggemma_hybrid": null,
+    "medgemma2_expanded_embeddinggemma_hybrid": null
+  },
+  "track3_medgemma2_nli_counter_evidence": {
+    "baseline_regex_precision_pct": 66.7,
+    "baseline_fp_eliminated": "0/2",
+    "medgemma2_nli_precision_pct": 100.0,
+    "medgemma2_nli_recall_pct": 100.0,
+    "medgemma2_fp_eliminated": "2/2",
+    "medgemma2_exact_3class_accuracy": "6/6",
+    "cases": [
+      {
+        "id": "contradiction_explicit_dose",
+        "expect_verdict": "CONTRADICTION",
+        "pred_verdict": "CONTRADICTION",
+        "rationale": "The candidate evidence directly contradicts the primary evidence regarding the recommended starting dose and frequency for Drug-X12. The primary evidence recommends 100 mg twice daily, while the candidate evidence explicitly states this is 'no longer recommended' and mandates a different starting dose of 25 mg daily due to safety concerns (QT prolongation).",
+        "keep_ok": true
+      },
+      {
+        "id": "contradiction_implicit_renal",
+        "expect_verdict": "CONTRADICTION",
+        "pred_verdict": "CONTRADICTION",
+        "rationale": "The primary evidence claims that Compound-M7 requires no dose adjustment and is well tolerated across all stages of chronic kidney disease. The candidate evidence directly contradicts this by stating that the drug causes severe lactic acidosis when eGFR falls below 30 mL/min (Stage 4-5 CKD) and explicitly mandates that therapy must be withheld in those stages. This is a direct conflict regarding the safety and dosing requirements for the same drug in the same patient population.",
+        "keep_ok": true
+      },
+      {
+        "id": "caveat_amino_acid",
+        "expect_verdict": "CAVEAT_OR_LIMITATION",
+        "pred_verdict": "CAVEAT_OR_LIMITATION",
+        "rationale": "The candidate evidence does not contradict the standard dose of 7.4 GBq; instead, it provides a specific clinical restriction (dose reduction) based on patient safety parameters (platelet count and serum creatinine levels). This constitutes a clinical caveat/limitation for the same drug and treatment protocol.",
+        "keep_ok": true
+      },
+      {
+        "id": "caveat_prior_rt",
+        "expect_verdict": "CAVEAT_OR_LIMITATION",
+        "pred_verdict": "CAVEAT_OR_LIMITATION",
+        "rationale": "The candidate evidence provides a specific clinical exception (re-irradiation within 6 months) and a lower threshold for the spinal cord dose limit (below 45 Gy) compared to the primary evidence's general limit (45-50 Gy). This does not contradict the general rule for radiation-naive patients but adds a critical subgroup restriction and dose-reduction rule for patients with prior thoracic radiotherapy.",
+        "keep_ok": true
+      },
+      {
+        "id": "fp_cross_organ_gy",
+        "expect_verdict": "FALSE_POSITIVE",
+        "pred_verdict": "FALSE_POSITIVE",
+        "rationale": "The candidate evidence discusses dose limits for prostate external-beam radiotherapy (rectum and femoral heads), which is a completely different treatment modality and organ set than the primary evidence regarding Lu-177 DOTATATE kidney absorbed dose limits. There is no overlap or conflict between the two topics.",
+        "keep_ok": true
+      },
+      {
+        "id": "fp_different_drug_mg",
+        "expect_verdict": "FALSE_POSITIVE",
+        "pred_verdict": "FALSE_POSITIVE",
+        "rationale": "The candidate evidence discusses the dosing of Metoprolol succinate for heart failure, which is a completely different drug and clinical indication than the primary evidence regarding Metformin ER. It does not contradict or limit the claims about Metformin ER.",
+        "keep_ok": true
+      }
+    ]
+  },
+  "track4_medgemma2_vision_blindspot_healing": {
+    "baseline_coverage_pct": 0.0,
+    "baseline_indexed_chunks": 0,
+    "baseline_facts_recovered": "0/4",
+    "medgemma2_vision_coverage_pct": 100.0,
+    "medgemma2_vision_indexed_chunks": 1,
+    "medgemma2_vision_facts_recovered": "3/4",
+    "medgemma2_vision_rag_retrieval_verified": false,
+    "recovered_facts": {
+      "spinal_cord_45gy": false,
+      "lu177_kidney_23gy": true,
+      "parotid_26gy": true,
+      "rectum_v70_20pct": true
+    },
+    "healed_markdown_preview": "CLINICAL RADIOTHERAPY & RLT DOSE CONSTRAINTS\n\nScanned Appendix Table A1 (Institutional QA Protocol v2.4)\n\n| Organ at Risk (OAR) | Modality / Regimen | Hard Constraint Limit |\n| :--- | :--- | :--- |\n| Spinal Cord | Conventional EBRT (2 Gy/fx) | Dmax <= 46 Gy |\n| Kidneys (Lu-177 DOTATATE) | PRRT (4 cycles x 7.4 GBq) | Mean Dose <= 23 Gy |\n| Parotid Glands (Bilateral) | Head & Neck IMRT | Mean Dose <= 26 Gy |\n| Rectum | Prostate IMRT (78 Gy) | V70 Gy < 20% |\n\nNote: Amino-acid infusion (lysine/arginine) is mandatory before Lu-177 PRRT to protect kidneys."
+  }
+}

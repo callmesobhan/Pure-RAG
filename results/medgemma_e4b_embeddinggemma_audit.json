@@ -1,0 +1,742 @@
+{
+  "medgemma_model": "medgemma2",
+  "embed_model": "embeddinggemma",
+  "elapsed_sec": 56.42,
+  "track1_embeddinggemma_retrieval": {
+    "baseline_hashed_ngram_hybrid": {
+      "recall_at_1": "4/10",
+      "recall_at_1_pct": 40.0,
+      "recall_at_3": "8/10",
+      "recall_at_3_pct": 80.0,
+      "mrr_at_5": 0.64,
+      "details": [
+        {
+          "query": "Why do proton beams spare healthy tissue behind a tumor?",
+          "target": "d_bragg_peak",
+          "top3": [
+            "d_tg51_kqq0",
+            "d_kv_cbct_scatter",
+            "d_mr_linac_ere"
+          ],
+          "rank": 5,
+          "used_query": "Why do proton beams spare healthy tissue behind a tumor?"
+        },
+        {
+          "query": "How does ultra-fast millisecond radiation protect healthy organs?",
+          "target": "d_flash_effect",
+          "top3": [
+            "d_flash_effect",
+            "d_mlc_dl_gap",
+            "d_contrast_aki"
+          ],
+          "rank": 1,
+          "used_query": "How does ultra-fast millisecond radiation protect healthy organs?"
+        },
+        {
+          "query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?",
+          "target": "d_kv_cbct_scatter",
+          "top3": [
+            "d_kv_cbct_scatter",
+            "d_van_herk_margin",
+            "d_contrast_aki"
+          ],
+          "rank": 1,
+          "used_query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?"
+        },
+        {
+          "query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?",
+          "target": "d_lu177_tail_limit",
+          "top3": [
+            "d_biexponential_tia",
+            "d_lu177_tail_limit",
+            "d_contrast_aki"
+          ],
+          "rank": 2,
+          "used_query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?"
+        },
+        {
+          "query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?",
+          "target": "d_mr_linac_ere",
+          "top3": [
+            "d_mlc_dl_gap",
+            "d_mr_linac_ere",
+            "d_biexponential_tia"
+          ],
+          "rank": 2,
+          "used_query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?"
+        },
+        {
+          "query": "How much more strongly do systematic errors widen PTV margins than random shifts?",
+          "target": "d_van_herk_margin",
+          "top3": [
+            "d_van_herk_margin",
+            "d_biexponential_tia",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": 1,
+          "used_query": "How much more strongly do systematic errors widen PTV margins than random shifts?"
+        },
+        {
+          "query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?",
+          "target": "d_biexponential_tia",
+          "top3": [
+            "d_flash_effect",
+            "d_biexponential_tia",
+            "d_mlc_dl_gap"
+          ],
+          "rank": 2,
+          "used_query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?"
+        },
+        {
+          "query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?",
+          "target": "d_tg51_kqq0",
+          "top3": [
+            "d_contrast_aki",
+            "d_mr_linac_ere",
+            "d_mlc_dl_gap"
+          ],
+          "rank": 5,
+          "used_query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?"
+        },
+        {
+          "query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?",
+          "target": "d_sglt2_heart",
+          "top3": [
+            "d_flash_effect",
+            "d_sglt2_heart",
+            "d_gd_nsf"
+          ],
+          "rank": 2,
+          "used_query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?"
+        },
+        {
+          "query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?",
+          "target": "d_mlc_dl_gap",
+          "top3": [
+            "d_mlc_dl_gap",
+            "d_gd_nsf",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": 1,
+          "used_query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?"
+        }
+      ],
+      "index_ms": 29.0,
+      "vector_dim": 512
+    },
+    "embeddinggemma_768d_hybrid": {
+      "recall_at_1": "9/10",
+      "recall_at_1_pct": 90.0,
+      "recall_at_3": "9/10",
+      "recall_at_3_pct": 90.0,
+      "mrr_at_5": 0.9,
+      "details": [
+        {
+          "query": "Why do proton beams spare healthy tissue behind a tumor?",
+          "target": "d_bragg_peak",
+          "top3": [
+            "d_flash_effect",
+            "d_mr_linac_ere",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": null,
+          "used_query": "Why do proton beams spare healthy tissue behind a tumor?"
+        },
+        {
+          "query": "How does ultra-fast millisecond radiation protect healthy organs?",
+          "target": "d_flash_effect",
+          "top3": [
+            "d_flash_effect",
+            "d_mlc_dl_gap",
+            "d_lu177_tail_limit"
+          ],
+          "rank": 1,
+          "used_query": "How does ultra-fast millisecond radiation protect healthy organs?"
+        },
+        {
+          "query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?",
+          "target": "d_kv_cbct_scatter",
+          "top3": [
+            "d_kv_cbct_scatter",
+            "d_tg51_kqq0",
+            "d_mr_linac_ere"
+          ],
+          "rank": 1,
+          "used_query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?"
+        },
+        {
+          "query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?",
+          "target": "d_lu177_tail_limit",
+          "top3": [
+            "d_lu177_tail_limit",
+            "d_contrast_aki",
+            "d_biexponential_tia"
+          ],
+          "rank": 1,
+          "used_query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?"
+        },
+        {
+          "query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?",
+          "target": "d_mr_linac_ere",
+          "top3": [
+            "d_mr_linac_ere",
+            "d_mlc_dl_gap",
+            "d_biexponential_tia"
+          ],
+          "rank": 1,
+          "used_query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?"
+        },
+        {
+          "query": "How much more strongly do systematic errors widen PTV margins than random shifts?",
+          "target": "d_van_herk_margin",
+          "top3": [
+            "d_van_herk_margin",
+            "d_biexponential_tia",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": 1,
+          "used_query": "How much more strongly do systematic errors widen PTV margins than random shifts?"
+        },
+        {
+          "query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?",
+          "target": "d_biexponential_tia",
+          "top3": [
+            "d_biexponential_tia",
+            "d_flash_effect",
+            "d_mr_linac_ere"
+          ],
+          "rank": 1,
+          "used_query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?"
+        },
+        {
+          "query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?",
+          "target": "d_tg51_kqq0",
+          "top3": [
+            "d_tg51_kqq0",
+            "d_mr_linac_ere",
+            "d_mlc_dl_gap"
+          ],
+          "rank": 1,
+          "used_query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?"
+        },
+        {
+          "query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?",
+          "target": "d_sglt2_heart",
+          "top3": [
+            "d_sglt2_heart",
+            "d_gd_nsf",
+            "d_flash_effect"
+          ],
+          "rank": 1,
+          "used_query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?"
+        },
+        {
+          "query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?",
+          "target": "d_mlc_dl_gap",
+          "top3": [
+            "d_mlc_dl_gap",
+            "d_kv_cbct_scatter",
+            "d_mr_linac_ere"
+          ],
+          "rank": 1,
+          "used_query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?"
+        }
+      ],
+      "index_ms": 551.4,
+      "vector_dim": 768,
+      "active_backend": "ollama:embeddinggemma"
+    },
+    "embeddinggemma_mrl_256d_hybrid": {
+      "recall_at_1": "9/10",
+      "recall_at_1_pct": 90.0,
+      "recall_at_3": "9/10",
+      "recall_at_3_pct": 90.0,
+      "mrr_at_5": 0.9,
+      "details": [
+        {
+          "query": "Why do proton beams spare healthy tissue behind a tumor?",
+          "target": "d_bragg_peak",
+          "top3": [
+            "d_flash_effect",
+            "d_mr_linac_ere",
+            "d_tg51_kqq0"
+          ],
+          "rank": null,
+          "used_query": "Why do proton beams spare healthy tissue behind a tumor?"
+        },
+        {
+          "query": "How does ultra-fast millisecond radiation protect healthy organs?",
+          "target": "d_flash_effect",
+          "top3": [
+            "d_flash_effect",
+            "d_mlc_dl_gap",
+            "d_contrast_aki"
+          ],
+          "rank": 1,
+          "used_query": "How does ultra-fast millisecond radiation protect healthy organs?"
+        },
+        {
+          "query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?",
+          "target": "d_kv_cbct_scatter",
+          "top3": [
+            "d_kv_cbct_scatter",
+            "d_tg51_kqq0",
+            "d_biexponential_tia"
+          ],
+          "rank": 1,
+          "used_query": "Why are CT numbers inaccurate on cone-beam scans for dose recalculation?"
+        },
+        {
+          "query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?",
+          "target": "d_lu177_tail_limit",
+          "top3": [
+            "d_lu177_tail_limit",
+            "d_contrast_aki",
+            "d_biexponential_tia"
+          ],
+          "rank": 1,
+          "used_query": "How do amino acid infusions block kidney uptake during Lu-177 therapy?"
+        },
+        {
+          "query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?",
+          "target": "d_mr_linac_ere",
+          "top3": [
+            "d_mr_linac_ere",
+            "d_mlc_dl_gap",
+            "d_biexponential_tia"
+          ],
+          "rank": 1,
+          "used_query": "Why do skin hot spots appear near air cavities inside an MRI-guided linac?"
+        },
+        {
+          "query": "How much more strongly do systematic errors widen PTV margins than random shifts?",
+          "target": "d_van_herk_margin",
+          "top3": [
+            "d_van_herk_margin",
+            "d_biexponential_tia",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": 1,
+          "used_query": "How much more strongly do systematic errors widen PTV margins than random shifts?"
+        },
+        {
+          "query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?",
+          "target": "d_biexponential_tia",
+          "top3": [
+            "d_biexponential_tia",
+            "d_flash_effect",
+            "d_mr_linac_ere"
+          ],
+          "rank": 1,
+          "used_query": "Why does two-phase exponential fitting beat trapezoidal integration in nuclear medicine?"
+        },
+        {
+          "query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?",
+          "target": "d_tg51_kqq0",
+          "top3": [
+            "d_tg51_kqq0",
+            "d_mr_linac_ere",
+            "d_mlc_dl_gap"
+          ],
+          "rank": 1,
+          "used_query": "How is a Cobalt-60 chamber calibration transferred to a high-energy linac beam?"
+        },
+        {
+          "query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?",
+          "target": "d_sglt2_heart",
+          "top3": [
+            "d_sglt2_heart",
+            "d_gd_nsf",
+            "d_mr_linac_ere"
+          ],
+          "rank": 1,
+          "used_query": "Which diabetes drug class lowers hospitalizations in stiff-heart failure with normal EF?"
+        },
+        {
+          "query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?",
+          "target": "d_mlc_dl_gap",
+          "top3": [
+            "d_mlc_dl_gap",
+            "d_mr_linac_ere",
+            "d_kv_cbct_scatter"
+          ],
+          "rank": 1,
+          "used_query": "Why must rounded collimator tips have a gap offset tuned for IMRT plans?"
+        }
+      ],
+      "index_ms": 437.7,
+      "vector_dim": 256,
+      "active_backend": "ollama:embeddinggemma"
+    }
+  },
+  "track2_medgemma2_query_expansion": {
+    "baseline_hashed_hybrid": {
+      "recall_at_1": "3/6",
+      "recall_at_1_pct": 50.0,
+      "recall_at_3": "5/6",
+      "recall_at_3_pct": 83.3,
+      "mrr_at_5": 0.6806,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_sbrt_oar",
+            "a_egfr_contrast",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "SBRT OAR constraints central lung"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_vmat_mu",
+            "a_prrt_nephro",
+            "a_egfr_contrast"
+          ],
+          "rank": 2,
+          "used_query": "PRRT nephrotoxicity mechanism"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_sbrt_oar"
+          ],
+          "rank": 4,
+          "used_query": "BED alpha/beta LQ formula meaning"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_sbrt_oar",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 3,
+          "used_query": "HFpEF SGLT2i first-line benefit"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency"
+        }
+      ]
+    },
+    "medgemma2_expanded_hashed_hybrid": {
+      "recall_at_1": "6/6",
+      "recall_at_1_pct": 100.0,
+      "recall_at_3": "6/6",
+      "recall_at_3_pct": 100.0,
+      "mrr_at_5": 1.0,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_sbrt_oar",
+            "a_vmat_mu",
+            "a_prrt_nephro"
+          ],
+          "rank": 1,
+          "used_query": "SBRT OAR constraints central lung stereotactic body radiation therapy organs at risk stereotactic ablative radiotherapy lung dose constraints central lung volume"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_prrt_nephro",
+            "a_egfr_contrast",
+            "a_bed_ab"
+          ],
+          "rank": 1,
+          "used_query": "PRRT nephrotoxicity mechanism peptide receptor radionuclide therapy nephrotoxicity mechanism PRRT renal toxicity mechanism peptide receptor radionuclide therapy kidney damage mechanism radionuclide therapy nephrotoxicity pathway peptide receptor radionuclide therapy renal adverse effects"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_bed_ab",
+            "a_vmat_mu",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "BED alpha/beta LQ formula meaning biologically effective dose alpha and beta ratio linear-quadratic model dose-response relationship fractionation factor dose-response equation"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_vmat_mu"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis estimated glomerular filtration rate threshold intravenous contrast media prophylaxis renal function assessment for contrast administration glomerular filtration rate cutoff for iodinated contrast preemptive renal protection strategies for contrast agents"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_hfpef_sglt2",
+            "a_prrt_nephro",
+            "a_sbrt_oar"
+          ],
+          "rank": 1,
+          "used_query": "HFpEF SGLT2i first-line benefit heart failure with preserved ejection fraction sodium-glucose cotransporter 2 inhibitor first-line therapy clinical benefit cardiovascular outcomes"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency Volumetric Modulated Arc Therapy Intensity Modulated Radiation Therapy Monitor Unit delivery efficiency Radiation therapy delivery efficiency Treatment delivery efficiency"
+        }
+      ]
+    },
+    "baseline_embeddinggemma_hybrid": {
+      "recall_at_1": "6/6",
+      "recall_at_1_pct": 100.0,
+      "recall_at_3": "6/6",
+      "recall_at_3_pct": 100.0,
+      "mrr_at_5": 1.0,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_sbrt_oar",
+            "a_prrt_nephro",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "SBRT OAR constraints central lung"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_prrt_nephro",
+            "a_egfr_contrast",
+            "a_hfpef_sglt2"
+          ],
+          "rank": 1,
+          "used_query": "PRRT nephrotoxicity mechanism"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_bed_ab",
+            "a_hfpef_sglt2",
+            "a_egfr_contrast"
+          ],
+          "rank": 1,
+          "used_query": "BED alpha/beta LQ formula meaning"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_hfpef_sglt2",
+            "a_prrt_nephro"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_hfpef_sglt2",
+            "a_prrt_nephro",
+            "a_egfr_contrast"
+          ],
+          "rank": 1,
+          "used_query": "HFpEF SGLT2i first-line benefit"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_sbrt_oar",
+            "a_bed_ab"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency"
+        }
+      ]
+    },
+    "medgemma2_expanded_embeddinggemma_hybrid": {
+      "recall_at_1": "6/6",
+      "recall_at_1_pct": 100.0,
+      "recall_at_3": "6/6",
+      "recall_at_3_pct": 100.0,
+      "mrr_at_5": 1.0,
+      "details": [
+        {
+          "query": "SBRT OAR constraints central lung",
+          "target": "a_sbrt_oar",
+          "top3": [
+            "a_sbrt_oar",
+            "a_prrt_nephro",
+            "a_vmat_mu"
+          ],
+          "rank": 1,
+          "used_query": "SBRT OAR constraints central lung stereotactic body radiation therapy organs at risk stereotactic ablative radiotherapy lung dose constraints central lung volume"
+        },
+        {
+          "query": "PRRT nephrotoxicity mechanism",
+          "target": "a_prrt_nephro",
+          "top3": [
+            "a_prrt_nephro",
+            "a_egfr_contrast",
+            "a_bed_ab"
+          ],
+          "rank": 1,
+          "used_query": "PRRT nephrotoxicity mechanism peptide receptor radionuclide therapy nephrotoxicity mechanism PRRT renal toxicity mechanism peptide receptor radionuclide therapy kidney damage mechanism radionuclide therapy nephrotoxicity pathway peptide receptor radionuclide therapy renal adverse effects"
+        },
+        {
+          "query": "BED alpha/beta LQ formula meaning",
+          "target": "a_bed_ab",
+          "top3": [
+            "a_bed_ab",
+            "a_vmat_mu",
+            "a_sbrt_oar"
+          ],
+          "rank": 1,
+          "used_query": "BED alpha/beta LQ formula meaning biologically effective dose alpha and beta ratio linear-quadratic model dose-response relationship fractionation factor dose-response equation"
+        },
+        {
+          "query": "eGFR threshold IV contrast prophylaxis",
+          "target": "a_egfr_contrast",
+          "top3": [
+            "a_egfr_contrast",
+            "a_prrt_nephro",
+            "a_vmat_mu"
+          ],
+          "rank": 1,
+          "used_query": "eGFR threshold IV contrast prophylaxis estimated glomerular filtration rate threshold intravenous contrast media prophylaxis renal function assessment for contrast administration glomerular filtration rate cutoff for iodinated contrast preemptive renal protection strategies for contrast agents"
+        },
+        {
+          "query": "HFpEF SGLT2i first-line benefit",
+          "target": "a_hfpef_sglt2",
+          "top3": [
+            "a_hfpef_sglt2",
+            "a_egfr_contrast",
+            "a_prrt_nephro"
+          ],
+          "rank": 1,
+          "used_query": "HFpEF SGLT2i first-line benefit heart failure with preserved ejection fraction sodium-glucose cotransporter 2 inhibitor first-line therapy clinical benefit cardiovascular outcomes"
+        },
+        {
+          "query": "VMAT vs IMRT MU delivery efficiency",
+          "target": "a_vmat_mu",
+          "top3": [
+            "a_vmat_mu",
+            "a_sbrt_oar",
+            "a_bed_ab"
+          ],
+          "rank": 1,
+          "used_query": "VMAT vs IMRT MU delivery efficiency Volumetric Modulated Arc Therapy Intensity Modulated Radiation Therapy Monitor Unit delivery efficiency Radiation therapy delivery efficiency Treatment delivery efficiency"
+        }
+      ]
+    }
+  },
+  "track3_medgemma2_nli_counter_evidence": {
+    "baseline_regex_precision_pct": 66.7,
+    "baseline_fp_eliminated": "0/2",
+    "medgemma2_nli_precision_pct": 100.0,
+    "medgemma2_nli_recall_pct": 100.0,
+    "medgemma2_fp_eliminated": "2/2",
+    "medgemma2_exact_3class_accuracy": "6/6",
+    "cases": [
+      {
+        "id": "contradiction_explicit_dose",
+        "expect_verdict": "CONTRADICTION",
+        "pred_verdict": "CONTRADICTION",
+        "rationale": "The candidate evidence directly contradicts the primary evidence regarding the recommended starting dose of Drug-X12. The primary evidence recommends 100 mg twice daily, while the candidate evidence recommends 25 mg daily due to safety concerns (QT prolongation).",
+        "keep_ok": true
+      },
+      {
+        "id": "contradiction_implicit_renal",
+        "expect_verdict": "CONTRADICTION",
+        "pred_verdict": "CONTRADICTION",
+        "rationale": "The primary evidence states that Compound-M7 requires no dose adjustment and is well tolerated across all stages of chronic kidney disease. The candidate evidence directly contradicts this by stating that plasma AUC triples when eGFR falls below 30 mL/min, causing severe lactic acidosis, and that therapy must be withheld in stage 4-5 CKD. This is a direct conflict regarding the safety and dosing of the drug in advanced kidney disease.",
+        "keep_ok": true
+      },
+      {
+        "id": "caveat_amino_acid",
+        "expect_verdict": "CAVEAT_OR_LIMITATION",
+        "pred_verdict": "CAVEAT_OR_LIMITATION",
+        "rationale": "The candidate evidence provides a specific dose reduction rule (3.7 GBq) based on clinical parameters (platelets < 75,000/uL or creatinine rise >40%). This does not contradict the primary evidence's standard dose (7.4 GBq), but rather adds a clinical restriction or caveat for when the standard dose should be modified.",
+        "keep_ok": true
+      },
+      {
+        "id": "caveat_prior_rt",
+        "expect_verdict": "CAVEAT_OR_LIMITATION",
+        "pred_verdict": "CAVEAT_OR_LIMITATION",
+        "rationale": "The primary evidence states the spinal cord Dmax limit for radiation-naive patients is 45-50 Gy. The candidate evidence introduces a specific exception for re-irradiation (patients with prior thoracic radiotherapy within 6 months) where the risk of myelopathy is elevated even below 45 Gy. This is a clinical restriction/caveat related to the same entity (spinal cord dose limit) but applies to a different patient subgroup (re-irradiation), rather than directly contradicting the 45-50 Gy limit for the primary group (radiation-naive patients).",
+        "keep_ok": true
+      },
+      {
+        "id": "fp_cross_organ_gy",
+        "expect_verdict": "FALSE_POSITIVE",
+        "pred_verdict": "FALSE_POSITIVE",
+        "rationale": "The primary evidence specifies the kidney absorbed dose limit for Lu-177 DOTATATE PRRT (23 Gy). The candidate evidence discusses rectum and femoral head dose limits for prostate external-beam radiotherapy (V70 Gy < 20%, femoral heads < 50 Gy). These are different organs and different treatment modalities (external-beam radiotherapy vs. PRRT with Lu-177 DOTATATE), so the candidate evidence does not contradict the primary claim.",
+        "keep_ok": true
+      },
+      {
+        "id": "fp_different_drug_mg",
+        "expect_verdict": "FALSE_POSITIVE",
+        "pred_verdict": "FALSE_POSITIVE",
+        "rationale": "The candidate evidence discusses the dosing of Metoprolol succinate, whereas the primary evidence discusses the dosing of Metformin ER. Since the drug is different, this is a false positive.",
+        "keep_ok": true
+      }
+    ]
+  },
+  "track4_medgemma2_vision_blindspot_healing": {
+    "baseline_coverage_pct": 0.0,
+    "baseline_indexed_chunks": 0,
+    "baseline_facts_recovered": "0/4",
+    "medgemma2_vision_coverage_pct": 100.0,
+    "medgemma2_vision_indexed_chunks": 1,
+    "medgemma2_vision_facts_recovered": "4/4",
+    "medgemma2_vision_rag_retrieval_verified": true,
+    "recovered_facts": {
+      "spinal_cord_45gy": true,
+      "lu177_kidney_23gy": true,
+      "parotid_26gy": true,
+      "rectum_v70_20pct": true
+    },
+    "healed_markdown_preview": "# CLINICAL RADIOTHERAPY & RLT DOSE CONSTRAINTS\n\nScanned Appendix Table A1 (Institutional QA Protocol v2.4)\n\n| Organ at Risk (OAR) | Modality / Regimen | Hard Constraint Limit |\n| :--- | :--- | :--- |\n| Spinal Cord | Conventional EBRT (2 Gy/fx) | Dmax <= 45 Gy |\n| Kidneys (Lu-177 DOTATATE) | PRRT (4 cycles x 7.4 GBq) | Mean Dose <= 23 Gy |\n| Parotid Glands (Bilateral) | Head & Neck IMRT | Mean Dose <= 26 Gy |\n| Rectum | Prostate IMRT (78 Gy) | V70 Gy < 20% |\n\nNote: Amino-acid infusion (lysine/arginine) is mandatory before Lu-177 PRRT to protect kidneys."
+  }
+}

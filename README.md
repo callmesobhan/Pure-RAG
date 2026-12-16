@@ -180,6 +180,35 @@ Pure RAG has been end-to-end verified on **macOS (Apple M3, arm64, 16 GB RAM, Ap
 - **Thinking-Model Compatibility (`gemma4`, `qwen3`, `deepseek-r1`)**: Automatically configures Ollama streaming (`think: false` + adaptive token budgets) so reasoning/thinking models stream visible grounded answers immediately without exhausting token limits on hidden chain-of-thought.
 - **Clean Bracketed Number Citations (`[1]`, `[2]`)**: Verified inline interactive `[1]`, `[2]` reference badges with hover tooltips and an expandable `📚 References` drawer mapping directly to exact textbook pages and sections.
 
+### ✅ Verified Live 4-Track Gain Audit: `EmbeddingGemma` + `MedGemma 2` (Optional Medical & Ollama-Native Upgrade)
+
+`Pure-RAG` now supports:
+- **`EmbeddingGemma` via batched Ollama `/api/embed`** ([`purerag/rag/retriever.py`](purerag/rag/retriever.py)) with official asymmetric query/document prefixes (`task: search result | query:` vs `title: <doc - section> | text:`), 2,048–8,192 token context, and optional **Matryoshka (MRL) truncation** (`embedding_mrl_dim=256` cuts vector RAM 3×).
+- **Opt-in `MedGemma 2` Clinical Assist** ([`purerag/rag/medgemma_assist.py`](purerag/rag/medgemma_assist.py), activated via `domain_profile="medical"` or `engine.query(..., medical_assist=True)` while keeping general defaults untouched for non-medical fields):
+  1. **Clinical/Physics Acronym Query Expansion** (`expand_medical_query_with_medgemma`) before Hybrid Dense+BM25 RRF retrieval.
+  2. **Semantic NLI Counter-Evidence Gate** (`verify_counter_evidence_with_medgemma`) to eliminate cross-entity numeric false positives (e.g., comparing Kidney Gy vs. Rectum Gy) and catch implicit clinical contradictions.
+  3. **Multimodal Vision Blind-Spot OCR Healer** (`engine.heal_blind_spots_with_medgemma()`) that renders *only* pages flagged by `CorpusBlindSpotCertificate` and transcribes scanned clinical tables/equations into searchable Markdown.
+
+#### Measured Gains (`scripts/audit_medgemma_embeddinggemma_gain.py`, Live GPU Audit)
+
+| Track | Metric | Baseline | `EmbeddingGemma` / `MedGemma 2 E4B` | `MedGemma 2 26B MoE` |
+| :--- | :--- | :---: | :---: | :---: |
+| **1. Retrieval & Long Chunks** (10 semantic + >550-tok queries) | `Recall@1` / `MRR@5` | 4/10 (40%) / `0.640` (`hashed_ngram`) | **9/10 (90%) / `0.900`** (768d **and** MRL-256d, 3× less RAM) | — |
+| **2. Clinical Acronym Expansion** (6 acronym-only queries) | `Recall@1` / `MRR@5` (`hashed` Hybrid) | 3/6 (50%) / `0.681` | **6/6 (100%) / `1.000`** *(+50 pp)* | 5/6 (83.3%) / `0.917` (6/6 Recall@3) |
+| **3. Counter-Evidence NLI Gate** (6 cases incl. 2 cross-organ traps) | Precision / FP Eliminated / 3-Class Acc | 66.7% / 0/2 / — | **100.0% / 2/2 / 6/6** | **100.0% / 2/2 / 6/6** |
+| **4. Vision Blind-Spot Healing** (real image-only clinical PDF) | Coverage / Dose Constraints Recovered | 0.0% / 0/4 | **100.0% / 4/4** *(RAG verified)* | 100.0% / 3/4 *(1-digit `45→46` slip)* |
+| **Footprint & Runtime** | GPU VRAM / Total Audit Time | — | **4.3 GB combined** (E4B + EmbGemma) / **56.4 s** | 13.0 GB (26B alone) / 97.4 s |
+
+> **Key empirical takeaway:** Pairing **`embeddinggemma` (686 MB) + `medgemma2` E4B (3.6 GB)** fits simultaneously on GPU in **4.3 GB total memory**—making it both faster and higher-scoring than 26B MoE on this RAG pipeline, while still reinforcing that vision-transcribed clinical thresholds should be human-verified.
+
+Reproducible audit artifacts: [`results/medgemma_e4b_embeddinggemma_audit.json`](results/medgemma_e4b_embeddinggemma_audit.json) and [`results/medgemma_26b_audit.json`](results/medgemma_26b_audit.json).
+
+**Computational config used for live GPU audits (no credentials stored):**
+- GPU: NVIDIA Tesla T4 (15 GB VRAM) running Ollama
+- Ollama server env: `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=2` (for E4B + EmbeddingGemma simultaneously; `1` for 26B MoE)
+- Inference options: `temperature=0.0`, `think=false`, default `num_ctx=4096` (LLM) / `2048` (EmbeddingGemma)
+- Command: `python scripts/audit_medgemma_embeddinggemma_gain.py --medgemma-model medgemma2 --embed-model embeddinggemma --out results/medgemma_e4b_embeddinggemma_audit.json`
+
 ---
 
 ## 📄 License

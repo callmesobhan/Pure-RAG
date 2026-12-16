@@ -52,9 +52,14 @@ class PureRAGConfig:
     # Embedding & Retrieval settings (SOTA Hybrid + Rerank)
     embedding_backend: str = "fastembed"  # "fastembed", "local_hf_or_fastembed", "ollama", "hashed_ngram"
     embedding_model: str = "Snowflake/snowflake-arctic-embed-m"
-    ollama_embedding_model: str = "nomic-embed-text"
+    ollama_embedding_model: str = "embeddinggemma"
+    embedding_mrl_dim: Optional[int] = None  # Optional Matryoshka dim (e.g. 256 or 512 for EmbeddingGemma)
     use_reranker: bool = True
     reranker_model: str = "BAAI/bge-reranker-base"
+
+    # Optional Domain Profile & MedGemma 2 Clinical Assist (opt-in; general default preserved)
+    domain_profile: str = "general"  # "general" | "medical"
+    medgemma_model: str = "medgemma2"
 
     # Chunking & Hybrid RRF parameters
     chunk_size_chars: int = 1200

@@ -89,6 +89,7 @@ class PureRAGEngine:
             model_name=self.config.embedding_model,
             ollama_base_url=self.config.ollama_base_url,
             allow_download=self.config.setup_approved,
+            mrl_dim=self.config.embedding_mrl_dim,
         )
         self.reranker = CrossEncoderReranker(
             enabled=self.config.use_reranker,
@@ -132,6 +133,7 @@ class PureRAGEngine:
                 model_name=self.config.embedding_model,
                 ollama_base_url=self.config.ollama_base_url,
                 allow_download=self.config.setup_approved,
+                mrl_dim=self.config.embedding_mrl_dim,
             )
             self.reranker = CrossEncoderReranker(
                 enabled=self.config.use_reranker,
@@ -318,6 +320,55 @@ class PureRAGEngine:
         """Deterministically audit every file in `pdfs_dir` for silent ingestion blind spots."""
         return generate_blind_spot_certificate(self.config.pdfs_dir)
 
+    def heal_blind_spots_with_medgemma(
+        self,
+        *,
+        page_images: Optional[Dict[tuple[str, int], bytes]] = None,
+        max_pages: int = 10,
+        medgemma_client=None,
+    ) -> Dict:
+        """Transcribe flagged blind-spot PDF pages with MedGemma 2 Vision and index them."""
+        from purerag.rag.medgemma_assist import heal_blind_spot_pages_with_medgemma
+
+        with self._lock:
+            cert = self.blind_spot_certificate()
+            report, healed_docs = heal_blind_spot_pages_with_medgemma(
+                self.config.pdfs_dir,
+                certificate=cert,
+                page_images=page_images,
+                max_pages=max_pages,
+                client=medgemma_client,
+                model=self.config.medgemma_model,
+                base_url=self.config.ollama_base_url,
+            )
+            if healed_docs:
+                healed_keys = {(p.filename, p.page_number) for p in report.healed_pages}
+                kept_chunks = [
+                    c for c in self.chunks if (c.filename, c.page_number) not in healed_keys
+                ]
+                for hdoc in healed_docs:
+                    new_chunks = chunk_document(
+                        hdoc,
+                        chunk_size_chars=self.config.chunk_size_chars,
+                        chunk_overlap_chars=self.config.chunk_overlap_chars,
+                    )
+                    kept_chunks.extend(new_chunks)
+                    existing = self.documents_meta.get(hdoc.filename)
+                    self.documents_meta[hdoc.filename] = IndexedDocumentMeta(
+                        filename=hdoc.filename,
+                        filepath=hdoc.filepath,
+                        file_hash=hdoc.file_hash,
+                        file_size_bytes=hdoc.file_size_bytes,
+                        total_pages=hdoc.total_pages,
+                        chunk_count=(existing.chunk_count if existing else 0) + len(new_chunks),
+                        parser_used=hdoc.parser_used,
+                        indexed_at=time.time(),
+                    )
+                self.chunks = kept_chunks
+                self.retriever.build_index(self.chunks)
+                self._persist_index()
+            return report.to_dict()
+
     def query(
         self,
         question: str,
@@ -331,8 +382,15 @@ class PureRAGEngine:
         session_id: Optional[str] = None,
         save_to_history: bool = True,
         check_counter_evidence: bool = False,
+        medical_assist: Optional[bool] = None,
+        medgemma_client=None,
     ) -> Dict:
         with self._lock:
+            use_medical = (
+                medical_assist
+                if medical_assist is not None
+                else (self.config.domain_profile == "medical")
+            )
             opts = PromptOptions(
                 length=length or self.config.default_length,
                 style=style or self.config.default_style,
@@ -341,9 +399,26 @@ class PureRAGEngine:
                 top_k=top_k or self.config.final_top_k,
             )
 
+            retrieval_query = question
+            expanded_terms: List[str] = []
+            if use_medical:
+                try:
+                    from purerag.rag.medgemma_assist import expand_medical_query_with_medgemma
+
+                    exp = expand_medical_query_with_medgemma(
+                        question,
+                        client=medgemma_client,
+                        model=self.config.medgemma_model,
+                        base_url=self.config.ollama_base_url,
+                    )
+                    retrieval_query = exp.search_query
+                    expanded_terms = exp.expanded_terms
+                except Exception:
+                    pass
+
             t0 = time.perf_counter()
             candidates = self.retriever.retrieve(
-                query=question,
+                query=retrieval_query,
                 dense_top_k=self.config.dense_top_k,
                 bm25_top_k=self.config.bm25_top_k,
                 final_top_k=opts.top_k,
@@ -361,19 +436,34 @@ class PureRAGEngine:
             generation_ms = round((time.perf_counter() - t1) * 1000.0, 1)
 
             citations = [cand.to_citation_dict(rank=i + 1) for i, cand in enumerate(candidates)]
-            counter_items = (
-                [
-                    item.to_dict()
-                    for item in find_counter_evidence(
-                        self,
-                        question=question,
-                        primary_candidates=candidates,
-                        filter_filenames=filter_filenames,
-                    )
-                ]
-                if check_counter_evidence
-                else []
-            )
+            counter_items: List[Dict] = []
+            if check_counter_evidence:
+                raw_counter = find_counter_evidence(
+                    self,
+                    question=question,
+                    primary_candidates=candidates,
+                    filter_filenames=filter_filenames,
+                )
+                if use_medical and raw_counter and candidates:
+                    try:
+                        from purerag.rag.medgemma_assist import (
+                            verify_counter_evidence_with_medgemma,
+                        )
+
+                        primary_ctx = "\n\n".join(c.chunk.raw_text for c in candidates[:2])
+                        verified = verify_counter_evidence_with_medgemma(
+                            question=question,
+                            primary_text=primary_ctx,
+                            candidates=raw_counter,
+                            client=medgemma_client,
+                            model=self.config.medgemma_model,
+                            base_url=self.config.ollama_base_url,
+                        )
+                        counter_items = [v.to_dict() for v in verified]
+                    except Exception:
+                        counter_items = [item.to_dict() for item in raw_counter]
+                else:
+                    counter_items = [item.to_dict() for item in raw_counter]
             promptability_meta = {
                 "length": opts.length,
                 "style": opts.style,
@@ -388,6 +478,8 @@ class PureRAGEngine:
                 "reranker": self.reranker.active_reranker,
                 "generator": model_used,
                 "chunks_searched": len(self.chunks),
+                "medical_assist": use_medical,
+                "expanded_terms": expanded_terms,
             }
 
             recorded_session_id = session_id

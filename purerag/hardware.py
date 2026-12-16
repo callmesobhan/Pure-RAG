@@ -84,7 +84,11 @@ HARDWARE_TIERS: Dict[str, TierRecommendation] = {
         llm_size_gb=1.1,
         embedding_backend="fastembed",
         embedding_model="Snowflake/snowflake-arctic-embed-s",
-        embedding_alternatives=["BAAI/bge-small-en-v1.5", "nomic-ai/nomic-embed-text-v1.5"],
+        embedding_alternatives=[
+            "embeddinggemma",
+            "BAAI/bge-small-en-v1.5",
+            "nomic-ai/nomic-embed-text-v1.5",
+        ],
         embedding_size_mb=130,
         reranker_enabled=False,
         reranker_model="ms-marco-MiniLM-L-12-v2",
@@ -108,7 +112,11 @@ HARDWARE_TIERS: Dict[str, TierRecommendation] = {
         llm_size_gb=2.6,
         embedding_backend="fastembed",
         embedding_model="Snowflake/snowflake-arctic-embed-m",
-        embedding_alternatives=["BAAI/bge-base-en-v1.5", "nomic-ai/nomic-embed-text-v1.5"],
+        embedding_alternatives=[
+            "embeddinggemma",
+            "BAAI/bge-base-en-v1.5",
+            "nomic-ai/nomic-embed-text-v1.5",
+        ],
         embedding_size_mb=270,
         reranker_enabled=True,
         reranker_model="BAAI/bge-reranker-base",
@@ -567,7 +575,7 @@ def _score_local_llm_for_rag(model_name: str, ram_total_gb: float) -> float:
 
     # Family quality bonus (2025-2026 frontier open weights ranked first)
     family_bonus = 20.0
-    if any(f in lower for f in ("qwen3", "gemma4", "llama4")):
+    if any(f in lower for f in ("qwen3", "gemma4", "medgemma2", "llama4")):
         family_bonus = 55.0
     elif any(f in lower for f in ("gemma3", "llama3.3", "phi4", "deepseek-r1", "qwen2.5")):
         family_bonus = 48.0
@@ -607,7 +615,14 @@ def discover_local_models(
     best_embedder: Optional[str] = None
     best_embedder_backend: Optional[str] = None
     if ollama_embeds:
-        best_embedder = ollama_embeds[0]
+        ollama_embed_priority = ("embeddinggemma-2", "embeddinggemma", "qwen3-embedding", "bge-m3", "nomic-embed")
+        chosen_oe = ollama_embeds[0]
+        for pref in ollama_embed_priority:
+            match = next((x for x in ollama_embeds if pref in x.lower()), None)
+            if match:
+                chosen_oe = match
+                break
+        best_embedder = chosen_oe
         best_embedder_backend = "ollama"
     elif hf_embeddings:
         # Prefer bge-m3, qwen3-embedding, arctic-embed, e5-large-v2, bge-large, bge-base, bge-small

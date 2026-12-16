@@ -19,7 +19,7 @@ import math
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
@@ -72,10 +72,48 @@ class RetrievedCandidate:
         }
 
 
+_BREADCRUMB_TITLE_RE = re.compile(r"^\[Document:\s*([^|\]]+?)(?:\s*\|\s*Page[^|\]]+)?(?:\s*\|\s*Section:\s*([^\]]+))?\]\s*\n?")
+
+
+def _format_text_for_embedder(model_name: str, text: str, *, is_query: bool) -> str:
+    """Apply model-specific asymmetric query/document prefixes (EmbeddingGemma, Nomic, E5)."""
+    low = (model_name or "").lower()
+    if "embeddinggemma" in low:
+        if is_query:
+            return f"task: search result | query: {text}"
+        title = "none"
+        body = text
+        m = _BREADCRUMB_TITLE_RE.match(text)
+        if m:
+            doc_part = m.group(1).strip()
+            sec_part = (m.group(2) or "").strip()
+            title = f"{doc_part} - {sec_part}" if sec_part else doc_part
+            body = text[m.end() :].strip() or text
+        return f"title: {title} | text: {body}"
+    if "nomic-embed" in low:
+        return f"search_query: {text}" if is_query else f"search_document: {text}"
+    if "e5-" in low:
+        return f"query: {text}" if is_query else f"passage: {text}"
+    return text
+
+
+def _apply_mrl_and_normalize(arr: np.ndarray, mrl_dim: Optional[int]) -> np.ndarray:
+    """Apply optional Matryoshka (MRL) dimension truncation and L2 row-normalization."""
+    out = np.asarray(arr, dtype=np.float32)
+    if out.ndim == 1:
+        out = out[None, :]
+    if mrl_dim is not None and 0 < int(mrl_dim) < out.shape[1]:
+        out = out[:, : int(mrl_dim)]
+    norms = np.linalg.norm(out, axis=1, keepdims=True)
+    norms[norms < 1e-8] = 1.0
+    return out / norms
+
+
 class LocalEmbedder:
     """
     Unified local embedding provider supporting FastEmbed (ONNX BGE),
-    Ollama Embeddings, and a deterministic Hashed N-Gram vector fallback.
+    Ollama Embeddings (batched `/api/embed` with EmbeddingGemma asymmetric prefixes & MRL),
+    and a deterministic Hashed N-Gram vector fallback.
     """
 
     def __init__(
@@ -84,17 +122,50 @@ class LocalEmbedder:
         model_name: str = "BAAI/bge-small-en-v1.5",
         ollama_base_url: str = "http://127.0.0.1:11434",
         allow_download: bool = False,
+        mrl_dim: Optional[int] = None,
+        ollama_embed_fn: Optional[Callable[[List[str], str], np.ndarray]] = None,
     ) -> None:
         self.requested_backend = backend
         self.model_name = model_name
         self.ollama_base_url = ollama_base_url.rstrip("/")
         self.allow_download = allow_download
+        self.mrl_dim = mrl_dim
+        self._ollama_embed_fn = ollama_embed_fn
         self._fastembed_model = None
         self._st_model = None
         self.active_backend = "hashed_ngram"
         self._init_backend()
 
     def _init_backend(self) -> None:
+        # 0. Explicit Ollama backend (checked BEFORE scanning unrelated HF caches so
+        #    selecting `backend="ollama"` + `model_name="embeddinggemma"` is honored directly!)
+        if self.requested_backend == "ollama":
+            if self._ollama_embed_fn is not None:
+                self.active_backend = f"ollama:{self.model_name}"
+                return
+            try:
+                resp = requests.post(
+                    f"{self.ollama_base_url}/api/embed",
+                    json={"model": self.model_name, "input": ["warmup"]},
+                    timeout=10.0,
+                )
+                if resp.status_code == 200 and resp.json().get("embeddings"):
+                    self.active_backend = f"ollama:{self.model_name}"
+                    return
+            except Exception:
+                pass
+            try:
+                resp = requests.post(
+                    f"{self.ollama_base_url}/api/embeddings",
+                    json={"model": self.model_name, "prompt": "warmup"},
+                    timeout=5.0,
+                )
+                if resp.status_code == 200 and resp.json().get("embedding"):
+                    self.active_backend = f"ollama:{self.model_name}"
+                    return
+            except Exception:
+                pass
+
         # 1. Check if the requested model is already cached locally in HuggingFace Hub (~/.cache/huggingface/hub)
         #    so we can load it with local_files_only=True WITHOUT any network download!
         hf_cache_dir = Path.home() / ".cache" / "huggingface" / "hub" / f"models--{self.model_name.replace('/', '--')}"
@@ -203,47 +274,65 @@ class LocalEmbedder:
             mat[row_idx] = vec
         return mat
 
-    def embed_texts(self, texts: List[str]) -> np.ndarray:
+    def _embed_ollama_batched(self, formatted_texts: List[str], batch_size: int = 32) -> np.ndarray:
+        if self._ollama_embed_fn is not None:
+            return _apply_mrl_and_normalize(
+                self._ollama_embed_fn(formatted_texts, self.model_name), self.mrl_dim
+            )
+
+        all_vecs: List[List[float]] = []
+        for i in range(0, len(formatted_texts), batch_size):
+            batch = formatted_texts[i : i + batch_size]
+            r = requests.post(
+                f"{self.ollama_base_url}/api/embed",
+                json={"model": self.model_name, "input": batch, "truncate": True},
+                timeout=60.0,
+            )
+            if r.status_code == 200:
+                embs = r.json().get("embeddings")
+                if embs and len(embs) == len(batch):
+                    all_vecs.extend(embs)
+                    continue
+            # Fallback to legacy single-prompt `/api/embeddings` for older Ollama builds
+            for t in batch:
+                r_leg = requests.post(
+                    f"{self.ollama_base_url}/api/embeddings",
+                    json={"model": self.model_name, "prompt": t},
+                    timeout=30.0,
+                )
+                r_leg.raise_for_status()
+                all_vecs.append(r_leg.json()["embedding"])
+        return _apply_mrl_and_normalize(np.asarray(all_vecs, dtype=np.float32), self.mrl_dim)
+
+    def embed_texts(self, texts: List[str], *, is_query: bool = False) -> np.ndarray:
         if not texts:
-            return np.zeros((0, 512), dtype=np.float32)
+            dim = int(self.mrl_dim) if self.mrl_dim else 512
+            return np.zeros((0, dim), dtype=np.float32)
+
+        formatted = [_format_text_for_embedder(self.model_name, t, is_query=is_query) for t in texts]
 
         if self._st_model is not None:
             try:
                 vecs = self._st_model.encode(
-                    texts,
+                    formatted,
                     batch_size=64,
                     normalize_embeddings=True,
                     show_progress_bar=False,
                 )
-                return np.asarray(vecs, dtype=np.float32)
+                return _apply_mrl_and_normalize(np.asarray(vecs, dtype=np.float32), self.mrl_dim)
             except Exception:
                 pass
 
         if self._fastembed_model is not None:
             try:
-                vecs = list(self._fastembed_model.embed(texts))
-                arr = np.asarray(vecs, dtype=np.float32)
-                norms = np.linalg.norm(arr, axis=1, keepdims=True)
-                norms[norms < 1e-8] = 1.0
-                return arr / norms
+                vecs = list(self._fastembed_model.embed(formatted))
+                return _apply_mrl_and_normalize(np.asarray(vecs, dtype=np.float32), self.mrl_dim)
             except Exception:
                 pass
 
         if self.active_backend.startswith("ollama:"):
             try:
-                vecs = []
-                for t in texts:
-                    r = requests.post(
-                        f"{self.ollama_base_url}/api/embeddings",
-                        json={"model": self.model_name, "prompt": t},
-                        timeout=15.0,
-                    )
-                    r.raise_for_status()
-                    vecs.append(r.json()["embedding"])
-                arr = np.asarray(vecs, dtype=np.float32)
-                norms = np.linalg.norm(arr, axis=1, keepdims=True)
-                norms[norms < 1e-8] = 1.0
-                return arr / norms
+                return self._embed_ollama_batched(formatted)
             except Exception:
                 pass
 
@@ -489,10 +578,12 @@ class HybridRetriever:
                 return []
 
         # 1. Dense Semantic Search (Cosine Similarity)
-        q_vec = self.embedder.embed_texts([query])[0]
+        q_vec = self.embedder.embed_texts([query], is_query=True)[0]
         if self.embeddings.shape[1] != q_vec.shape[0]:
             # Re-embed corpus if backend changed dimensions
-            self.embeddings = self.embedder.embed_texts([c.contextualized_text for c in self.chunks])
+            self.embeddings = self.embedder.embed_texts(
+                [c.contextualized_text for c in self.chunks], is_query=False
+            )
 
         dense_scores_all = np.dot(self.embeddings, q_vec)
         dense_ranked_indices = [
