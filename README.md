@@ -209,6 +209,25 @@ Reproducible audit artifacts: [`results/medgemma_e4b_embeddinggemma_audit.json`]
 - Inference options: `temperature=0.0`, `think=false`, default `num_ctx=4096` (LLM) / `2048` (EmbeddingGemma)
 - Command: `python scripts/audit_medgemma_embeddinggemma_gain.py --medgemma-model medgemma2 --embed-model embeddinggemma --out results/medgemma_e4b_embeddinggemma_audit.json`
 
+### ✅ Evaluated by [`rag-eval-auditor`](https://github.com/callmesobhan/rag-eval-auditor) (Standalone 6-Layer Benchmark)
+
+`Pure-RAG` was independently audited end-to-end with the zero-coupling 6-layer evaluation suite **[`rag-eval-auditor`](https://github.com/callmesobhan/rag-eval-auditor)** (`PureRAGAdapter`, SHA-256 frozen starter benchmark `0465b512...`, 10 cases across standard, numeric-trap, acronym, long-context, counter-evidence, raster-PDF, style, negative-rejection, and counterfactual tracks) on a **Google Colab Tesla T4 (15 GB)** using a two-phase VRAM swap:
+- **Generator**: `unsloth/gemma-4-12b-it` (4-bit NF4)
+- **Cross-Family Judge (Anti-Self-Preference)**: `unsloth/Qwen3-14B-bnb-4bit` (`100 / 100` calls parsed, `judge_parse_success_rate = 1.000`, `0` self-preference warnings)
+
+| Layer | Metric | `pure-rag-baseline-hashed` | `pure-rag-hybrid-rerank` (`bge-small-en-v1.5` + `bge-reranker-base`) |
+| :--- | :--- | :---: | :---: |
+| **Layer A (IR & RAGAS)** | `Recall@5` / `MRR@5` / `nDCG@5` | `0.889` / `0.889` / `0.878` | `0.889` / `0.889` / **`0.895`** |
+| **Layer A (Generation)** | `Faithfulness` / `Relevancy` / `Correctness` | **`1.000`** / `0.880` / **`0.900`** | **`1.000`** / `0.880` / `0.860` |
+| **Layer C (Numeric)** | `numeric_fidelity_rate` / `hard_numeric_contradictions` | **`0.988`** / `0.100` | **`0.986`** / `0.100` |
+| **Layer D (ALCE Citations)** | `citation_validity` / `citation_precision` / `citation_recall` / `citation_f1` | **`1.000`** / **`0.914`** / **`1.000`** / **`0.947`** | **`1.000`** / `0.897` / `0.926` / `0.909` |
+| **Layer D (Laundering)** | `citation_laundering_count` | **`0.000`** | **`0.000`** |
+| **Layer E (Coverage Gate)** | `ingestion_coverage_pct` / `effective_recall` | `75.0%` / `0.660` | `75.0%` / **`0.675`** *(corpus ceiling)* |
+| **Layer F (RAGChecker & RGB)** | `self_knowledge_rate` / `noise_sensitivity` / `negative_rejection` | **`0.000`** / `0.043` / **`1.000`** | **`0.000`** / **`0.025`** / **`1.000`** |
+| **Layer F (Adversarial & Style)** | `counter_evidence_f1` / `false_positive_elimination` / `style_compliance` | **`1.000`** / **`1.000`** / `0.900` | **`1.000`** / **`1.000`** / **`0.950`** |
+
+- **Real-World Layer E Corpus Audit (Master Thesis Corpus)**: Audited **51 files / 5,029 pages** (50 medical physics & radiation oncology PDFs including *Khan's 6th Ed.*, *Gunderson's 5th Ed.*, *Hall & Giaccia 6th Ed.*, *Devlin Brachytherapy*, and 46 clinical papers) → **`99.13%` ingestion coverage** (`4,985 / 5,029` healthy pages, **`0`** garbled CID pages, `46 / 51` files at `100%`).
+
 ---
 
 ## 📄 License

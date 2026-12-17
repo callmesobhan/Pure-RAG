@@ -76,11 +76,61 @@ def _clean_extracted_text(text: str) -> str:
     return text.strip()
 
 
+_CID_GLYPH_RE = re.compile(r"\(cid:\d+\)")
+
+
+def _needs_ocr_healing(text: str) -> bool:
+    """Return True when extracted PDF page text is empty/scanned (<40 chars) or garbled CID/Unicode."""
+    stripped = (text or "").strip()
+    char_count = len(stripped)
+    if char_count < 40:
+        return True
+    cid_count = len(_CID_GLYPH_RE.findall(stripped))
+    repl_count = stripped.count("\ufffd")
+    garbage_ratio = (cid_count * 6 + repl_count) / max(1, char_count)
+    return cid_count >= 5 or repl_count >= 5 or garbage_ratio > 0.08
+
+
+def _ocr_pdf_page(filepath: Path, page_index: int) -> str:
+    """Optional OCR fallback for image-only/scanned PDF pages (uses PyMuPDF/pypdfium2 + pytesseract if installed)."""
+    try:
+        import pytesseract  # type: ignore
+    except Exception:
+        return ""
+
+    # Try PyMuPDF (fitz) rendering first
+    try:
+        import fitz  # type: ignore
+        from PIL import Image  # type: ignore
+
+        with fitz.open(str(filepath)) as doc:
+            if 0 <= page_index < len(doc):
+                pix = doc[page_index].get_pixmap(dpi=200)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                return _clean_extracted_text(pytesseract.image_to_string(img) or "")
+    except Exception:
+        pass
+
+    # Try pypdfium2 rendering fallback
+    try:
+        import pypdfium2 as pdfium  # type: ignore
+
+        pdf = pdfium.PdfDocument(str(filepath))
+        if 0 <= page_index < len(pdf):
+            pil_img = pdf[page_index].render(scale=2.5).to_pil()
+            return _clean_extracted_text(pytesseract.image_to_string(pil_img) or "")
+    except Exception:
+        pass
+
+    return ""
+
+
 def parse_pdf_file(filepath: Path) -> ParsedDocument:
     file_hash = compute_file_hash(filepath)
     file_size = filepath.stat().st_size
     pages: List[ParsedPage] = []
     parser_used = "pypdf"
+    ocr_healed_pages = 0
 
     # Try SOTA layout-aware Markdown extraction via pymupdf4llm first
     try:
@@ -93,6 +143,14 @@ def parse_pdf_file(filepath: Path) -> ParsedDocument:
                 md_text = _clean_extracted_text(item.get("text", ""))
                 meta = item.get("metadata", {}) or {}
                 page_num = int(meta.get("page", idx + 1))
+                if _needs_ocr_healing(md_text):
+                    ocr_text = _ocr_pdf_page(filepath, idx)
+                    if ocr_text and not _needs_ocr_healing(ocr_text):
+                        md_text = ocr_text
+                        ocr_healed_pages += 1
+                    elif ocr_text and len(ocr_text) > len(md_text):
+                        md_text = ocr_text
+                        ocr_healed_pages += 1
                 if md_text:
                     pages.append(
                         ParsedPage(
@@ -102,6 +160,8 @@ def parse_pdf_file(filepath: Path) -> ParsedDocument:
                         )
                     )
             if pages:
+                if ocr_healed_pages:
+                    parser_used += f" + OCR({ocr_healed_pages}p)"
                 return ParsedDocument(
                     filename=filepath.name,
                     filepath=str(filepath.resolve()),
@@ -114,7 +174,7 @@ def parse_pdf_file(filepath: Path) -> ParsedDocument:
     except Exception:
         pass
 
-    # Fallback to pypdf
+    # Fallback to pypdf (+ optional OCR healing for scanned pages)
     from pypdf import PdfReader
 
     reader = PdfReader(str(filepath))
@@ -125,6 +185,14 @@ def parse_pdf_file(filepath: Path) -> ParsedDocument:
         except Exception:
             raw_text = ""
         cleaned = _clean_extracted_text(raw_text)
+        if _needs_ocr_healing(cleaned):
+            ocr_text = _ocr_pdf_page(filepath, idx)
+            if ocr_text and not _needs_ocr_healing(ocr_text):
+                cleaned = ocr_text
+                ocr_healed_pages += 1
+            elif ocr_text and len(ocr_text) > len(cleaned):
+                cleaned = ocr_text
+                ocr_healed_pages += 1
         if cleaned:
             pages.append(
                 ParsedPage(
@@ -133,6 +201,9 @@ def parse_pdf_file(filepath: Path) -> ParsedDocument:
                     detected_headings=_extract_headings_from_text(cleaned),
                 )
             )
+
+    if ocr_healed_pages:
+        parser_used += f" + OCR({ocr_healed_pages}p)"
 
     return ParsedDocument(
         filename=filepath.name,

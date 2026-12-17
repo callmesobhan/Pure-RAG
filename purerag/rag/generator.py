@@ -64,8 +64,10 @@ STYLE_MODIFIERS: Dict[str, str] = {
         "language while staying faithful to the documents."
     ),
     "citations_only": (
-        "RESPONSE STYLE: DIRECT QUOTES & EVIDENCE. Answer using clean blockquotes from the retrieved sources, "
-        "ending each quote with its numeric citation `[1]`, `[2]`, etc."
+        "RESPONSE STYLE: DIRECT QUOTES & EVIDENCE. Answer EXCLUSIVELY with verbatim blockquotes from the "
+        "retrieved sources formatted as `> \"exact quote from source\" [1]` — wrap every quote in double "
+        "quotation marks inside a Markdown blockquote, end each quote with its numeric citation `[1]`, `[2]`, etc., "
+        "and include zero commentary outside the quotes."
     ),
 }
 
@@ -104,14 +106,16 @@ def build_grounded_messages(
         custom_block = f"\nUSER CUSTOM DOMAIN / PERSONA INSTRUCTION:\n{options.custom_instruction.strip()}\n"
 
     system_prompt = (
-        "You are Pure RAG, a state-of-the-art local Retrieval-Augmented Generation AI assistant.\n"
-        "Write clear, natural, effortlessly readable answers grounded strictly in the user's documents.\n\n"
-        "CITATION & READABILITY RULES:\n"
-        "1. Base your answer strictly on the numbered RETRIEVED SOURCES `[1]`, `[2]`, etc. provided below.\n"
-        "2. Cite sources inline using ONLY short bracketed numbers like `[1]` or `[1][2]` at the end of a sentence or claim. "
-        "NEVER write long filenames or page numbers inline inside the prose.\n"
-        "3. Write clean, well-spaced Markdown that is easy to scan and read.\n"
-        "4. If the retrieved context does not contain the answer, state that clearly without guessing.\n\n"
+        "You are Pure RAG, a high-precision Retrieval-Augmented Generation AI assistant.\n"
+        "Write clear, accurate, strictly grounded answers based EXCLUSIVELY on the user's retrieved sources.\n\n"
+        "STRICT GROUNDING & CITATION RULES:\n"
+        "1. ONLY state facts, numbers, units, definitions, and caveats explicitly present in the numbered RETRIEVED SOURCES `[1]`, `[2]`, etc. below.\n"
+        "2. NEVER add unstated background commentary, outside knowledge, or extrapolated claims from memory—every factual claim must be directly entailed by the cited source. Preserve exact attribution qualifiers from the source (e.g., if the source cites 'retrospective dosimetry cohorts', do NOT upgrade it to 'clinical guidelines').\n"
+        "3. Cite sources inline using ONLY short bracketed numbers like `[1]` or `[2]` placed immediately BEFORE the sentence-ending punctuation (e.g. `...45 Gy [1].`). "
+        "Attach a bracketed citation to EVERY individual factual sentence, standalone equation/formula, and bullet item—never defer a citation only to the end of a paragraph or list. "
+        "Cite ONLY the specific chunk number(s) that directly support that sentence—do NOT spam `[1][2][3]` across unrelated chunks, and NEVER write filenames or page numbers inline.\n"
+        "4. Preserve exact numeric values and units verbatim from the sources (never round or alter doses, activities, half-lives, or thresholds).\n"
+        "5. If the retrieved sources do not contain the requested document, table, or fact (or a PDF had no extractable text), state that clearly in 1–2 concise sentences and STOP—do NOT guess, fabricate values, or pad the answer with summaries of unrelated retrieved sources.\n\n"
         f"{length_rule}\n"
         f"{style_rule}"
         f"{custom_block}"
@@ -233,22 +237,28 @@ def synthesize_extractive_response(
         fallback_txt = _clean_sentence_for_display(top_c.raw_text[:320])
         selected = [(fallback_txt, 1, top_c.section_path)]
 
+    def _cite_inline(text: str, src_num: int) -> str:
+        t = text.strip()
+        if t and t[-1] in ".!?":
+            return f"{t[:-1]} [{src_num}]{t[-1]}"
+        return f"{t} [{src_num}]."
+
     # Format cleanly according to options.style using ONLY [1], [2] bracket citations
     if options.style == "bulleted":
-        return "\n".join(f"- {text} [{src_num}]" for text, src_num, _ in selected)
+        return "\n".join(f"- {_cite_inline(text, src_num)}" for text, src_num, _ in selected)
 
     if options.style == "executive":
         lead_text, lead_num, _ = selected[0]
-        lines = [f"**Bottom Line:** {lead_text} [{lead_num}]"]
+        lines = [f"**Bottom Line:** {_cite_inline(lead_text, lead_num)}"]
         if len(selected) > 1:
             lines.append("\n**Key Takeaways:**")
             for text, src_num, _ in selected[1:]:
-                lines.append(f"- {text} [{src_num}]")
+                lines.append(f"- {_cite_inline(text, src_num)}")
         return "\n".join(lines)
 
     if options.style == "step_by_step":
         return "\n".join(
-            f"{idx}. {text} [{src_num}]"
+            f"{idx}. {_cite_inline(text, src_num)}"
             for idx, (text, src_num, _) in enumerate(selected, start=1)
         )
 
@@ -256,10 +266,10 @@ def synthesize_extractive_response(
         return "\n\n".join(f'> "{text}" [{src_num}]' for text, src_num, _ in selected)
 
     if options.style == "precise":
-        return "\n".join(f"- {text} [{src_num}]" for text, src_num, _ in selected)
+        return "\n".join(f"- {_cite_inline(text, src_num)}" for text, src_num, _ in selected)
 
     # Standard or ELI5: clean, readable paragraphs with [1], [2] citations
-    cited_sentences = [f"{text} [{src_num}]" for text, src_num, _ in selected]
+    cited_sentences = [_cite_inline(text, src_num) for text, src_num, _ in selected]
     if options.length == "shorter" or len(cited_sentences) <= 2:
         return " ".join(cited_sentences)
 
@@ -416,7 +426,7 @@ class GroundedGenerator:
                 headers = {"Content-Type": "application/json"}
                 if self.openai_api_key:
                     headers["Authorization"] = f"Bearer {self.openai_api_key}"
-                max_tokens = 250 if options.length == "shorter" else (600 if options.length == "balanced" else 1400)
+                max_tokens = 350 if options.length == "shorter" else (1024 if options.length == "balanced" else 2048)
                 r = requests.post(
                     f"{self.openai_api_base}/chat/completions",
                     headers=headers,
@@ -426,7 +436,7 @@ class GroundedGenerator:
                         "temperature": options.temperature,
                         "max_tokens": max_tokens,
                     },
-                    timeout=90.0,
+                    timeout=180.0,
                 )
                 if r.status_code == 200:
                     content = r.json()["choices"][0]["message"]["content"].strip()

@@ -310,7 +310,9 @@ class CounterEvidenceItem:
     snippet: str
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        d["text"] = self.snippet
+        return d
 
 
 def _extract_unit_numbers(text: str) -> dict[str, set[float]]:
@@ -396,50 +398,72 @@ def find_counter_evidence(
                 )
             )
 
-    scored: list[tuple[float, CounterEvidenceItem]] = []
-    for cand in [*pool, *extra_chunks]:
+    def _score_candidate(cand: RetrievedCandidate, *, min_overlap: float, allow_primary: bool) -> None:
         ch = cand.chunk
-        if ch.chunk_id in primary_ids:
-            continue
+        if not allow_primary and ch.chunk_id in primary_ids:
+            return
         ch_tokens = set(tokenize_for_bm25(ch.contextualized_text))
-        overlap_toks = topic_tokens & ch_tokens
-        topic_overlap = len(overlap_toks) / max(1, len(topic_tokens))
-        if topic_overlap < 0.20:
-            continue
+        if len(topic_tokens & ch_tokens) / max(1, len(topic_tokens)) < min_overlap:
+            return
 
-        cue_matches = sorted({m.group(0).lower() for m in _COUNTER_CUES.finditer(ch.raw_text)})
-        neg_matches = sorted({m.group(0).lower() for m in _NEGATION_CUES.finditer(ch.raw_text)})
+        # Require paragraph-level co-occurrence of BOTH query-topic overlap AND
+        # caveat/contraindication/numeric-discrepancy cues. Falling back to the full
+        # chunk when the caveat lives in a different paragraph causes cross-entity
+        # false positives (e.g., spinal cord 45 Gy leaking into a kidney 23 Gy query).
+        paragraphs = [p.strip() for p in re.split(r"\n\s*\n+", ch.raw_text) if p.strip()]
+        best_match: tuple[float, float, str, list[str], list[str], list[str]] | None = None
 
-        # Check for numeric discrepancy on the same unit & topic (e.g. primary says 0.72%, counter says 1.4%)
-        cand_nums = _extract_unit_numbers(ch.raw_text)
-        num_diffs: list[str] = []
-        for unit, vals in cand_nums.items():
-            if unit not in primary_nums:
+        for para in paragraphs:
+            p_toks = set(tokenize_for_bm25(para))
+            p_overlap = len(topic_tokens & p_toks) / max(1, len(topic_tokens))
+            if p_overlap < min_overlap:
                 continue
-            p_vals = primary_nums[unit]
-            for v in vals:
-                if all(abs(v - pv) > max(1e-6, 0.15 * max(abs(v), abs(pv))) for pv in p_vals):
-                    p_str = ", ".join(f"{pv:g}{unit}" for pv in sorted(p_vals)[:2])
-                    num_diffs.append(f"{v:g}{unit} vs primary {p_str}")
-                    break
 
-        if not cue_matches and not num_diffs:
-            continue
+            p_cues = sorted({m.group(0).lower() for m in _COUNTER_CUES.finditer(para)})
+            p_negs = sorted({m.group(0).lower() for m in _NEGATION_CUES.finditer(para)})
+
+            # Check for numeric discrepancy on the same unit within this matching paragraph
+            p_nums = _extract_unit_numbers(para)
+            p_num_diffs: list[str] = []
+            for unit, vals in p_nums.items():
+                if unit not in primary_nums:
+                    continue
+                p_vals = primary_nums[unit]
+                for v in vals:
+                    if all(abs(v - pv) > max(1e-6, 0.15 * max(abs(v), abs(pv))) for pv in p_vals):
+                        p_str = ", ".join(f"{pv:g}{unit}" for pv in sorted(p_vals)[:2])
+                        p_num_diffs.append(f"{v:g}{unit} vs primary {p_str}")
+                        break
+
+            if not p_cues and not p_negs and not p_num_diffs:
+                continue
+
+            if p_negs:
+                cue_bonus = 0.45 + 0.08 * min(len(p_negs), 3)
+            elif p_num_diffs:
+                cue_bonus = 0.40 + 0.08 * min(len(p_cues), 3)
+            else:
+                cue_bonus = 0.30 + 0.06 * min(len(p_cues), 4)
+
+            p_score = round(min(1.0, 0.45 * p_overlap + cue_bonus + 0.10 * float(cand.final_score)), 4)
+            if best_match is None or p_score > best_match[0]:
+                best_match = (p_score, p_overlap, para, p_cues, p_negs, p_num_diffs)
+
+        if best_match is None:
+            return
+
+        score, topic_overlap, focused_text, cue_matches, neg_matches, num_diffs = best_match
 
         if neg_matches:
             kind = "negation_or_contraindication"
             reason = f"Contains explicit restriction/negation ({', '.join(neg_matches[:3])}) on matching topic."
-            cue_bonus = 0.45 + 0.08 * min(len(neg_matches), 3)
         elif num_diffs:
             kind = "numeric_discrepancy"
             reason = f"Reports differing quantitative value ({'; '.join(num_diffs[:2])}) on matching topic."
-            cue_bonus = 0.40 + 0.08 * min(len(cue_matches), 3)
         else:
             kind = "exception_or_caveat"
-            reason = f"Adds caveat/exception ({', '.join(cue_matches[:3])}) not present in top primary chunks."
-            cue_bonus = 0.30 + 0.06 * min(len(cue_matches), 4)
+            reason = f"Adds caveat/exception ({', '.join(cue_matches[:3])}) on matching topic."
 
-        score = round(min(1.0, 0.45 * topic_overlap + cue_bonus + 0.10 * float(cand.final_score)), 4)
         scored.append(
             (
                 score,
@@ -454,10 +478,20 @@ def find_counter_evidence(
                     topic_overlap=round(topic_overlap, 3),
                     matched_cues=(neg_matches or cue_matches or num_diffs)[:5],
                     reason=reason,
-                    snippet=ch.raw_text[:400] + ("..." if len(ch.raw_text) > 400 else ""),
+                    snippet=focused_text[:600] + ("..." if len(focused_text) > 600 else ""),
                 ),
             )
         )
+
+    scored: list[tuple[float, CounterEvidenceItem]] = []
+    for cand in [*pool, *extra_chunks]:
+        _score_candidate(cand, min_overlap=0.20, allow_primary=False)
+
+    # On compact corpora where primary top_k already spans the entire corpus,
+    # surface explicit caveats/contraindications from high-overlap primary chunks too.
+    if not scored:
+        for cand in primary_candidates:
+            _score_candidate(cand, min_overlap=0.30, allow_primary=True)
 
     scored.sort(key=lambda x: x[0], reverse=True)
     out: list[CounterEvidenceItem] = []
