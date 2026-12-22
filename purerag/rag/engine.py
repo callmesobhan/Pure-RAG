@@ -7,6 +7,7 @@ documents, persists chunks + embeddings to `data/`, and serves hybrid + reranked
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -369,6 +370,44 @@ class PureRAGEngine:
                 self._persist_index()
             return report.to_dict()
 
+    _EXPLICIT_FILE_RE = re.compile(
+        r"\b([A-Za-z0-9][A-Za-z0-9._-]{1,120}\.(?:pdf|md|markdown|txt))\b",
+        re.IGNORECASE,
+    )
+
+    def _check_unindexed_referenced_files(self, question: str) -> Optional[str]:
+        """
+        Pre-generation gate: if the user explicitly names a document file that has
+        zero indexed text chunks (missing or 0-char scanned/empty PDF), return a
+        clean, concise abstention immediately instead of letting the LLM pad with
+        unrelated retrieved chunks.
+        """
+        referenced = self._EXPLICIT_FILE_RE.findall(question or "")
+        if not referenced:
+            return None
+
+        indexed_names = {c.filename.lower() for c in self.chunks}
+        meta_by_lower = {k.lower(): v for k, v in self.documents_meta.items()}
+        pdfs_dir = Path(self.config.pdfs_dir)
+
+        for raw_name in referenced:
+            low = raw_name.lower()
+            if low in indexed_names:
+                continue
+            meta = meta_by_lower.get(low)
+            exists_on_disk = (pdfs_dir / raw_name).exists() if pdfs_dir.exists() else False
+            if (meta is not None and meta.chunk_count == 0) or exists_on_disk:
+                return (
+                    f"I cannot extract the requested information because `{raw_name}` has no "
+                    f"extractable text in the indexed corpus (0 selectable characters — it is "
+                    f"likely a scanned image-only or empty document requiring OCR)."
+                )
+            return (
+                f"I cannot answer this request because the document `{raw_name}` is not present "
+                f"in the indexed corpus."
+            )
+        return None
+
     def query(
         self,
         question: str,
@@ -427,12 +466,16 @@ class PureRAGEngine:
             retrieval_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
             t1 = time.perf_counter()
-            answer, model_used = self.generator.generate(
-                query=question,
-                candidates=candidates,
-                options=opts,
-                chat_history=chat_history,
-            )
+            abstention_msg = self._check_unindexed_referenced_files(question)
+            if abstention_msg is not None:
+                answer, model_used = abstention_msg, "abstention_gate"
+            else:
+                answer, model_used = self.generator.generate(
+                    query=question,
+                    candidates=candidates,
+                    options=opts,
+                    chat_history=chat_history,
+                )
             generation_ms = round((time.perf_counter() - t1) * 1000.0, 1)
 
             citations = [cand.to_citation_dict(rank=i + 1) for i, cand in enumerate(candidates)]
@@ -577,19 +620,26 @@ class PureRAGEngine:
                 ]
         yield f"data: {json.dumps(meta_event)}\n\n"
 
-        # 2. Stream tokens
+        # 2. Stream tokens (short-circuit with deterministic abstention if referenced file has 0 chunks)
         full_tokens: List[str] = []
         used_model = "extractive_synthesizer"
         t1 = time.perf_counter()
-        for tok_event in self.generator.stream_generate(
-            query=question,
-            candidates=candidates,
-            options=opts,
-            chat_history=chat_history,
-        ):
-            used_model = tok_event.get("model", used_model)
-            full_tokens.append(tok_event.get("content", ""))
-            yield f"data: {json.dumps(tok_event)}\n\n"
+        with self._lock:
+            abstention_msg = self._check_unindexed_referenced_files(question)
+        if abstention_msg is not None:
+            used_model = "abstention_gate"
+            full_tokens.append(abstention_msg)
+            yield f"data: {json.dumps({'type': 'token', 'content': abstention_msg, 'model': used_model})}\n\n"
+        else:
+            for tok_event in self.generator.stream_generate(
+                query=question,
+                candidates=candidates,
+                options=opts,
+                chat_history=chat_history,
+            ):
+                used_model = tok_event.get("model", used_model)
+                full_tokens.append(tok_event.get("content", ""))
+                yield f"data: {json.dumps(tok_event)}\n\n"
 
         gen_ms = round((time.perf_counter() - t1) * 1000.0, 1)
         final_answer = "".join(full_tokens)

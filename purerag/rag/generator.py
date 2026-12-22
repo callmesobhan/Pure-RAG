@@ -31,7 +31,8 @@ LENGTH_MODIFIERS: Dict[str, str] = {
     ),
     "balanced": (
         "RESPONSE LENGTH: BALANCED. Provide a clear, well-structured, easy-to-read answer of moderate length "
-        "(roughly 150–280 words) that directly answers the question with key supporting details."
+        "(roughly 120–210 words, strictly under 240 words) that directly answers the question with key supporting "
+        "details. Keep each bullet point to a single concise sentence."
     ),
     "longer": (
         "RESPONSE LENGTH: COMPREHENSIVE & DETAILED. Provide an in-depth, well-organized breakdown "
@@ -76,7 +77,7 @@ STYLE_MODIFIERS: Dict[str, str] = {
 class PromptOptions:
     length: str = "balanced"         # "shorter", "balanced", "longer"
     style: str = "standard"          # "standard", "precise", "bulleted", "executive", "step_by_step", "eli5", "citations_only"
-    temperature: float = 0.2
+    temperature: float = 0.0
     custom_instruction: str = ""
     top_k: int = 6
 
@@ -140,6 +141,82 @@ def build_grounded_messages(
     )
     messages.append({"role": "user", "content": user_message})
     return messages
+
+
+def propagate_bullet_citations(text: str, candidates: List[RetrievedCandidate]) -> str:
+    """
+    Deterministic post-processor that prevents uncited first sentences inside multi-sentence
+    bullets and uncited standalone equation lines when the adjacent cited chunk supports them.
+    Never modifies blockquotes (`citations_only`) or responses without citations.
+    """
+    if not text or not candidates or "[" not in text:
+        return text
+
+    cit_re = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+    chunk_toks: Dict[int, set[str]] = {
+        idx: set(tokenize_for_bm25(cand.chunk.raw_text))
+        for idx, cand in enumerate(candidates, start=1)
+    }
+
+    def _overlaps_cited(segment: str, refs: List[int]) -> bool:
+        seg_toks = {t for t in tokenize_for_bm25(segment) if len(t) >= 3}
+        if not seg_toks:
+            return False
+        for r in refs:
+            if r in chunk_toks and (seg_toks & chunk_toks[r]):
+                return True
+        return False
+
+    lines = text.splitlines()
+    out_lines: List[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith(">"):
+            out_lines.append(line)
+            continue
+
+        # 1. Propagate trailing citation within a multi-sentence bullet line
+        if re.match(r"^(?:[-*•]|\d+\.)\s+", stripped):
+            m_all = list(cit_re.finditer(line))
+            if m_all:
+                last_tag = m_all[-1].group(0)
+                refs = [int(x.strip()) for x in m_all[-1].group(1).split(",") if x.strip().isdigit()]
+                parts = re.split(r"(?<=[.!?])\s+", line)
+                if len(parts) > 1:
+                    new_parts: List[str] = []
+                    for p in parts:
+                        if not cit_re.search(p) and len(p.strip()) >= 25 and _overlaps_cited(p, refs):
+                            pt = p.rstrip()
+                            if pt and pt[-1] in ".!?":
+                                p = f"{pt[:-1]} {last_tag}{pt[-1]}"
+                            else:
+                                p = f"{pt} {last_tag}"
+                        new_parts.append(p)
+                    line = " ".join(new_parts)
+
+        out_lines.append(line)
+
+    # 2. Propagate citation onto uncited standalone equation lines (e.g. `**BED = n * d * ...**`)
+    for i, line in enumerate(out_lines):
+        s = line.strip()
+        if not s or s.startswith(">") or "=" not in s or cit_re.search(s):
+            continue
+        # Look for nearest citation in adjacent non-empty lines
+        neighbor_tag = None
+        neighbor_refs: List[int] = []
+        for offset in (1, -1, 2, -2):
+            j = i + offset
+            if 0 <= j < len(out_lines):
+                m_nb = list(cit_re.finditer(out_lines[j]))
+                if m_nb:
+                    neighbor_tag = m_nb[-1].group(0)
+                    neighbor_refs = [int(x.strip()) for x in m_nb[-1].group(1).split(",") if x.strip().isdigit()]
+                    break
+        if neighbor_tag and _overlaps_cited(s, neighbor_refs):
+            out_lines[i] = f"{line.rstrip()} {neighbor_tag}"
+
+    return "\n".join(out_lines)
 
 
 def _clean_sentence_for_display(text: str) -> str:
@@ -390,6 +467,8 @@ class GroundedGenerator:
                         msg_obj = r.json().get("message", {}) or {}
                         content = (msg_obj.get("content") or "").strip()
                         if content:
+                            if options.style != "citations_only":
+                                content = propagate_bullet_citations(content, candidates)
                             return content, f"colab_t4:{ep.model}"
                 except Exception:
                     self.colab_router.invalidate_cache()
@@ -417,6 +496,8 @@ class GroundedGenerator:
                         msg_obj = r.json().get("message", {}) or {}
                         content = (msg_obj.get("content") or "").strip()
                         if content:
+                            if options.style != "citations_only":
+                                content = propagate_bullet_citations(content, candidates)
                             return content, f"ollama:{active_model}"
                 except Exception:
                     pass
@@ -441,6 +522,8 @@ class GroundedGenerator:
                 if r.status_code == 200:
                     content = r.json()["choices"][0]["message"]["content"].strip()
                     if content:
+                        if options.style != "citations_only":
+                            content = propagate_bullet_citations(content, candidates)
                         return content, f"openai_compat:{self.llm_model}"
             except Exception:
                 pass

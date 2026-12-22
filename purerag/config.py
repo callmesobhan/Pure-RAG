@@ -74,7 +74,7 @@ class PureRAGConfig:
     # Default Promptability settings
     default_length: str = "balanced"  # "shorter", "balanced", "longer"
     default_style: str = "standard"   # "standard", "precise", "bulleted", "executive", "step_by_step", "eli5", "citations_only"
-    default_temperature: float = 0.2
+    default_temperature: float = 0.0
     custom_system_prompt: str = ""
 
     # Hybrid External / Online GPU Compute & Optional Cloud Folder Sync settings
